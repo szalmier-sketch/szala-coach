@@ -5,7 +5,7 @@ const copy = {
   en: {
     nav: [['Home', '/en/'], ['About', '/en/about/'], ['Coaching', '/en/coaching/'], ['Lactate testing', '/en/lactate-testing/'], ['Stories', '/en/stories/'], ['Contact', '/en/contact/']],
     menu: 'Menu', close: 'Close', coaching: 'Explore coaching', story: 'My story', contact: 'Start a conversation', consultation: 'Start coaching application',
-    heroKicker: 'PRO triathlete · Kona qualifier · coach · aeronautical engineer',
+    heroKicker: 'PRO triathlete · coach · Kona qualifier · aeronautical engineer',
     hero: 'Coached by a PRO triathlete.',
     heroCopy: 'Evidence-based triathlon coaching combining professional racing experience, engineering knowledge and individual athlete development.',
     credentials: [['2021', 'Polish IRONMAN Champion'], ['2024', 'Polish IRONMAN Vice-Champion'], ['2016', 'Polish Cross-Triathlon Champion']],
@@ -24,7 +24,7 @@ const copy = {
   pl: {
     nav: [['Start', '/pl/'], ['O mnie', '/pl/o-mnie/'], ['Współpraca', '/pl/wspolpraca/'], ['Testy mleczanowe', '/pl/testy-mleczanowe/'], ['Historie zawodników', '/pl/historie/'], ['Kontakt', '/pl/kontakt/']],
     menu: 'Menu', close: 'Zamknij', coaching: 'Poznaj współpracę', story: 'Moja historia', contact: 'Porozmawiajmy', consultation: 'Rozpocznij współpracę',
-    heroKicker: 'Triathlonista PRO · kwalifikacja na Kona · trener · inżynier lotnictwa',
+    heroKicker: 'Triathlonista PRO · trener · kwalifikacja na Konę · inżynier lotnictwa',
     hero: 'Trenuje Cię zawodnik PRO.',
     heroCopy: 'Oparte na danych prowadzenie triathlonowe, które łączy doświadczenie zawodnicze, inżynierskie podejście i indywidualny rozwój.',
     credentials: [['2021', 'Mistrz Polski IRONMAN'], ['2024', 'Wicemistrz Polski IRONMAN'], ['2016', 'Mistrz Polski w cross-triathlonie']],
