@@ -5,8 +5,8 @@ const copy = {
   en: {
     nav: [['Home', '/en/'], ['About', '/en/about/'], ['Coaching', '/en/coaching/'], ['Lactate testing', '/en/lactate-testing/'], ['Stories', '/en/stories/'], ['Contact', '/en/contact/']],
     menu: 'Menu', close: 'Close', coaching: 'Explore coaching', story: 'My story', contact: 'Start a conversation', consultation: 'Start coaching application',
-    heroKicker: 'Professional triathlete · Kona PRO contender · triathlon coach · MSc Eng. in Aeronautics and Astronautics',
-    hero: 'Coached by a PRO triathlete.',
+    heroKicker: 'PRO triathlete · Kona PRO contender · triathlon coach · MSc in Aerospace Engineering',
+    hero: 'Your coach races PRO.',
     heroCopy: 'Evidence-based triathlon coaching combining professional racing experience, engineering knowledge and individual athlete development.',
     credentials: [['2021', 'Polish IRONMAN Champion'], ['2024', 'Polish IRONMAN Vice-Champion'], ['2016', 'Polish Cross-Triathlon Champion']],
     intro: 'The athlete behind the programme.',
