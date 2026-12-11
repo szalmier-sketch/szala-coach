@@ -1,0 +1,72 @@
+import type { Locale } from './site';
+
+type Line = { text: string; author: string };
+
+const lines: Record<Locale, readonly Line[]> = {
+  pl: [
+    { text: 'Nic, Lucyliuszu, nie jest nasze oprócz czasu.', author: 'Seneka' },
+    { text: 'Kto nie wie, do jakiego portu płynie, dla tego żaden wiatr nie jest dobry.', author: 'Seneka' },
+    { text: 'Częściej cierpimy w wyobraźni niż w rzeczywistości.', author: 'Seneka' },
+    { text: 'Biedny nie jest ten, kto ma za mało, lecz ten, kto pragnie więcej.', author: 'Seneka' },
+    { text: 'Zacznij żyć od razu i licz każdy dzień jak osobne życie.', author: 'Seneka' },
+    { text: 'Nie dlatego nie mamy odwagi, że coś jest trudne. To jest trudne, bo nie mamy odwagi.', author: 'Seneka' },
+    { text: 'Nie rozprawiaj już o tym, jakim powinien być dobry człowiek. Bądź nim.', author: 'Marek Aureliusz' },
+    { text: 'Najlepszy sposób zemsty to nie stać się podobnym do krzywdziciela.', author: 'Marek Aureliusz' },
+    { text: 'Zajrzyj w głąb siebie. We wnętrzu jest źródło dobra.', author: 'Marek Aureliusz' },
+    { text: 'Wszechświat to przemiana, a życie to opinia.', author: 'Marek Aureliusz' },
+    { text: 'Ogranicz się do teraźniejszości.', author: 'Marek Aureliusz' },
+    { text: 'Nie postępuj tak, jakbyś miał żyć dziesięć tysięcy lat. Póki żyjesz, bądź dobry.', author: 'Marek Aureliusz' },
+    { text: 'Jakie są twoje zwykłe myśli, taki staje się twój umysł.', author: 'Marek Aureliusz' },
+    { text: 'Nie przytrafia się nam nic, czego natura nie uczyniła nas zdolnymi znieść.', author: 'Marek Aureliusz' },
+    { text: 'Gdy rano wstajesz niechętnie, pamiętaj: wstajesz do pracy człowieka.', author: 'Marek Aureliusz' },
+    { text: 'Jeśli to niesłuszne, nie rób tego. Jeśli to nieprawda, nie mów tego.', author: 'Marek Aureliusz' },
+    { text: 'To, co stoi na drodze, samo staje się drogą.', author: 'Marek Aureliusz' },
+    { text: 'Bądź jak skała, o którą rozbijają się fale. Ona stoi.', author: 'Marek Aureliusz' },
+    { text: 'Wiedzieć, że się wie, i wiedzieć, że się nie wie, to jest wiedza.', author: 'Konfucjusz' },
+    { text: 'Uczyć się, a nie myśleć, jest daremne. Myśleć, a nie uczyć się, jest niebezpieczne.', author: 'Konfucjusz' },
+    { text: 'Największym triumfem człowieka jest zwycięstwo nad samym sobą.', author: 'Platon' },
+    { text: 'Jeśli nie umiesz latać, biegnij. Jeśli nie umiesz biegać, idź. Ale posuwaj się naprzód.', author: 'Martin Luther King' },
+    { text: 'Cudem nie jest to, że skończyłem. Cudem jest, że miałem odwagę zacząć.', author: 'John Bingham' },
+    { text: 'Będzie milion powodów, dla których nie możesz. Skup się na tych, dla których możesz.', author: 'Kara Goucher' },
+    { text: 'Nie nogi są najważniejsze w sporcie, tylko serce i umysł.', author: 'Eliud Kipchoge' },
+    { text: 'Nigdy nie wyznaczaj granic. I dużo się śmiej, to zdrowe.', author: 'Paula Radcliffe' },
+    { text: 'Nagroda bez walki nie cieszy tak bardzo.', author: 'Wilma Rudolph' },
+    { text: 'To nie przychodzi z dnia na dzień. Trzeba trenować i wierzyć w siebie.', author: 'Mo Farah' },
+    { text: 'Jutro jest mój dzień.', author: 'Brigid Kosgei' },
+    { text: 'Ptak lata, ryba pływa, człowiek biega.', author: 'Emil Zátopek' }
+  ],
+  en: [
+    { text: 'Nothing, Lucilius, is ours, except time.', author: 'Seneca' },
+    { text: 'If a man knows not to which port he sails, no wind is favorable.', author: 'Seneca' },
+    { text: 'We suffer more often in imagination than in reality.', author: 'Seneca' },
+    { text: 'It is not the man who has too little, but the man who craves more, that is poor.', author: 'Seneca' },
+    { text: 'Begin at once to live, and count each day as a separate life.', author: 'Seneca' },
+    { text: 'It is not because things are difficult that we do not dare. It is because we do not dare that they are difficult.', author: 'Seneca' },
+    { text: 'Waste no more time arguing what a good man should be. Be one.', author: 'Marcus Aurelius' },
+    { text: 'The best revenge is not to become like the person who wronged you.', author: 'Marcus Aurelius' },
+    { text: 'Look within. Within is the fountain of good.', author: 'Marcus Aurelius' },
+    { text: 'The universe is change. Life is opinion.', author: 'Marcus Aurelius' },
+    { text: 'Confine yourself to the present.', author: 'Marcus Aurelius' },
+    { text: 'Do not live as if you had ten thousand years. While you live, be good.', author: 'Marcus Aurelius' },
+    { text: 'The soul is dyed by its thoughts.', author: 'Marcus Aurelius' },
+    { text: 'Nothing happens to us that nature has not made us able to bear.', author: 'Marcus Aurelius' },
+    { text: 'When you rise unwillingly, remember: you rise to a human’s work.', author: 'Marcus Aurelius' },
+    { text: 'If it is not right, do not do it. If it is not true, do not say it.', author: 'Marcus Aurelius' },
+    { text: 'What stands in the way becomes the way.', author: 'Marcus Aurelius' },
+    { text: 'Be like the rock against which the waves break. It stands.', author: 'Marcus Aurelius' },
+    { text: 'To know what you know, and to know what you do not know, that is knowledge.', author: 'Confucius' },
+    { text: 'Learning without thinking is useless. Thinking without learning is dangerous.', author: 'Confucius' },
+    { text: 'The greatest victory is victory over yourself.', author: 'Plato' },
+    { text: 'If you can’t fly, run. If you can’t run, walk. But keep moving forward.', author: 'Martin Luther King Jr.' },
+    { text: 'The miracle isn’t that I finished. The miracle is that I had the courage to start.', author: 'John Bingham' },
+    { text: 'There will be a million reasons you can’t. Focus on the few reasons you can.', author: 'Kara Goucher' },
+    { text: 'It is not the legs that matter most in sport, but the heart and the mind.', author: 'Eliud Kipchoge' },
+    { text: 'Never set limits. And laugh a lot. It’s healthy.', author: 'Paula Radcliffe' },
+    { text: 'The reward is not so great without the struggle.', author: 'Wilma Rudolph' },
+    { text: 'It doesn’t come overnight. You have to train, and believe in yourself.', author: 'Mo Farah' },
+    { text: 'Tomorrow is my day.', author: 'Brigid Kosgei' },
+    { text: 'A bird flies, a fish swims, a man runs.', author: 'Emil Zátopek' }
+  ]
+};
+
+export const dayLines = (locale: Locale) => lines[locale];

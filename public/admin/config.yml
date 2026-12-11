@@ -1,0 +1,75 @@
+backend:
+  name: github
+  repo: REPLACE_WITH_GITHUB_OWNER/szala-coach
+  branch: main
+media_folder: public/images/uploads
+public_folder: /images/uploads
+collections:
+  - name: pages
+    label: Pages
+    folder: src/content/pages
+    create: true
+    fields:
+      - { name: title, label: Title }
+      - { name: description, label: SEO description, widget: text }
+      - { name: body, label: Content, widget: markdown }
+  - name: athletes
+    label: Athletes
+    folder: src/content/athletes
+    create: true
+    fields:
+      - { name: name, label: Athlete name }
+      - { name: locale, label: Language, widget: select, options: [pl, en] }
+      - { name: image, label: Photograph, widget: image, required: false }
+      - { name: body, label: Profile, widget: markdown }
+  - name: case_studies
+    label: Case studies
+    folder: src/content/case-studies
+    create: true
+    fields:
+      - { name: title, label: Title }
+      - { name: locale, label: Language, widget: select, options: [pl, en] }
+      - { name: image, label: Photograph, widget: image, required: false }
+      - { name: body, label: Case study, widget: markdown }
+  - name: testimonials
+    label: Testimonials
+    folder: src/content/testimonials
+    create: true
+    fields:
+      - { name: author, label: Author }
+      - { name: locale, label: Language, widget: select, options: [pl, en] }
+      - { name: quote, label: Quote, widget: text }
+  - name: services
+    label: Services
+    folder: src/content/services
+    create: true
+    fields:
+      - { name: title, label: Title }
+      - { name: locale, label: Language, widget: select, options: [pl, en] }
+      - { name: body, label: Description, widget: markdown }
+  - name: achievements
+    label: Achievements
+    folder: src/content/achievements
+    create: true
+    fields:
+      - { name: title, label: Achievement }
+      - { name: year, label: Year }
+      - { name: locale, label: Language, widget: select, options: [pl, en] }
+  - name: articles
+    label: Articles
+    folder: src/content/articles
+    create: true
+    fields:
+      - { name: title, label: Title }
+      - { name: locale, label: Language, widget: select, options: [pl, en] }
+      - { name: description, label: SEO description, widget: text }
+      - { name: body, label: Article, widget: markdown }
+  - name: photography
+    label: Photography metadata
+    folder: src/content/photography
+    create: true
+    fields:
+      - { name: title, label: Photograph title }
+      - { name: image, label: Image file, widget: image }
+      - { name: alt, label: Alt description }
+      - { name: credit, label: Photographer / rights holder, required: false }

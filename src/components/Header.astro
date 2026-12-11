@@ -1,0 +1,7 @@
+---
+import { coachingApplicationUrl, t, type Locale } from '../lib/site';
+import BrandMark from './BrandMark.astro';
+const { locale } = Astro.props as { locale: Locale };
+const c = t(locale); const alt = locale === 'pl' ? 'en' : 'pl';
+---
+<header class="site-header"><div class="brand-lockup"><BrandMark /></div><nav class="desktop-nav" aria-label="Primary navigation">{c.nav.map(([label, href]) => <a href={href}>{label}</a>)}</nav><div class="header-actions"><a class="lang" href={`/${alt}/`} hreflang={alt}>{alt.toUpperCase()}</a><a class="nav-cta" href={coachingApplicationUrl} target="_blank" rel="noreferrer">{c.consultation}</a></div><details class="mobile-menu"><summary><span class="menu-open">{c.menu}</span><span class="menu-close">{c.close}</span></summary><nav aria-label="Mobile navigation">{c.nav.map(([label, href]) => <a href={href}>{label}</a>)}<a class="button" href={coachingApplicationUrl} target="_blank" rel="noreferrer">{c.consultation}</a><a class="lang" href={`/${alt}/`} hreflang={alt}>{alt.toUpperCase()}</a></nav></details></header>

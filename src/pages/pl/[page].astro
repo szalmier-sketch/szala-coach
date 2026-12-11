@@ -1,0 +1,7 @@
+---
+import Base from '../../layouts/Base.astro'; import InnerPage from '../../components/InnerPage.astro';
+export function getStaticPaths(){return ['o-mnie','wspolpraca','testy-mleczanowe','historie','kontakt'].map(page=>({params:{page}}));}
+const map={'o-mnie':'about',wspolpraca:'coaching','testy-mleczanowe':'lactate',historie:'stories',kontakt:'contact'} as const; const page=map[Astro.params.page as keyof typeof map];
+const labels={about:['O Tomaszu','Profesjonalny triathlonista, kwalifikant Kona i trener triathlonu.'],coaching:['Współpraca triathlonowa','Indywidualne prowadzenie triathlonowe z Tomaszem Szalą.'],lactate:['Testy mleczanowe','Biegowe i kolarskie testy mleczanowe dla triathlonistów.'],stories:['Historie zawodników','Zweryfikowane historie zawodników i ich treningu.'],contact:['Kontakt','Kontakt z Tomaszem Szalą w sprawie współpracy lub testów.']} as const;
+---
+<Base locale="pl" title={labels[page][0]} description={labels[page][1]}><InnerPage locale="pl" page={page}/></Base>

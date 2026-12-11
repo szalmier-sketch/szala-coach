@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.astro/
+.DS_Store
+.idea/
+.vscode/
+.turbo/
+.wrangler/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+
+# Source photos are retained locally; the optimised, published versions live in public/images/.
+zdjecia/

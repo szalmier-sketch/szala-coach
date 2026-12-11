@@ -1,0 +1,6 @@
+---
+import { type Locale } from '../lib/site';
+import BrandMark from './BrandMark.astro';
+const { locale } = Astro.props as { locale: Locale }; const alt=locale==='pl'?'en':'pl';
+---
+<footer><div><div class="brand-lockup"><BrandMark variant="dark" /></div><p>{locale==='pl'?'Profesjonalny triathlonista. Trener triathlonu. Stworzony na długi dystans.':'Professional triathlete. Triathlon coach. Built for the long course.'}</p></div><div class="footer-links"><a href="https://www.instagram.com/tomasz_szala/" rel="me">Instagram ↗</a><a href={`/${alt}/`} hreflang={alt}>{alt.toUpperCase()}</a><a href={`/${locale}/${locale==='pl'?'kontakt':'contact'}/`}>{locale==='pl'?'Kontakt':'Contact'}</a></div><p class="rn1">RN1 — ALWAYS HAVE FUN</p><small>© 2026 Szala.Coach (Tomasz Szala)</small></footer>

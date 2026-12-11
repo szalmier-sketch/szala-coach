@@ -1,0 +1,13 @@
+---
+import type { Locale } from '../lib/site';
+const { locale } = Astro.props as { locale: Locale };
+const partners = [
+  ['arena', '/images/partners/arena.png', 'Arena', 'https://www.arenasport.com/en_row/'],
+  ['gamma', '/images/partners/centrum-medyczne-gamma.jpg', 'Centrum Medyczne Gamma', 'https://cmgamma.pl/'],
+  ['ron', '/images/partners/ron-wheels.png', 'RON Wheels', 'https://ronwheels.com/'],
+  ['figat', '/images/partners/figat.png', 'Fizjoterapia Figat', 'https://fizjoterapiafigat.pl/'],
+  ['prinzwear', '/images/partners/prinzwear.png', 'Prinzwear', 'https://prinzwear.com/'],
+  ['psn', '/images/partners/psn.png', 'PSN', 'https://psnonline.pl/en/']
+];
+---
+<section class="partners" aria-label={locale === 'pl' ? 'Partnerzy' : 'Partners'}><p class="eyebrow">{locale === 'pl' ? 'Partnerzy' : 'Partners'}</p><div class="partners__grid">{partners.map(([id, src, alt, href]) => <a class:list={['partner', `partner--${id}`]} href={href} target="_blank" rel="noreferrer" aria-label={`${locale === 'pl' ? 'Otwórz stronę partnera' : 'Open partner website'}: ${alt}`}><img src={src} alt={alt} loading="lazy"/></a>)}</div></section>

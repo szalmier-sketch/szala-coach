@@ -1,0 +1,7 @@
+---
+import Base from '../../layouts/Base.astro'; import InnerPage from '../../components/InnerPage.astro';
+export function getStaticPaths(){return ['about','coaching','lactate-testing','stories','contact'].map(page=>({params:{page}}));}
+const map={about:'about',coaching:'coaching','lactate-testing':'lactate',stories:'stories',contact:'contact'} as const; const page=map[Astro.params.page as keyof typeof map];
+const labels={about:['About Tomasz','Professional triathlete, Kona qualifier and triathlon coach.'],coaching:['Triathlon coaching','Individual triathlon coaching with Tomasz Szala.'],'lactate':['Lactate testing','Running and cycling lactate testing for triathletes.'],stories:['Athlete success stories','Verified athlete stories and training journeys.'],contact:['Contact','Contact Tomasz Szala about coaching or lactate testing.']} as const;
+---
+<Base locale="en" title={labels[page][0]} description={labels[page][1]}><InnerPage locale="en" page={page}/></Base>
