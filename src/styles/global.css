@@ -24,4 +24,3 @@ body .brand-quote{left:2%;right:8%;top:31%;bottom:9%}body .brand-quote__text{wid
 @media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}.site-header{view-transition-name:naglowek}@keyframes page-out{to{opacity:0}}@keyframes page-in{from{opacity:0;transform:translateY(12px)}}::view-transition-old(root){animation:page-out var(--dur-fast) var(--ease-exit) both}::view-transition-new(root){animation:page-in var(--dur-medium) var(--ease-entrance) both}
 .hero h1,.display,.statement{text-wrap:balance}
 @media(min-width:901px) and (max-height:820px){.hero__content{padding-top:40px;padding-bottom:28px}}
-.nav-cta,.button{--puls:16 19 16;box-shadow:0 0 0 12px rgb(var(--puls) / 0);transition:box-shadow .5s var(--ease-entrance)}.button--signal{--puls:216 243 75}.button--light{--puls:243 241 233}.nav-cta:active,.button:active{box-shadow:0 0 0 0 rgb(var(--puls) / .45);transition:none}@media(prefers-reduced-motion:reduce){.nav-cta,.button{transition:none}}

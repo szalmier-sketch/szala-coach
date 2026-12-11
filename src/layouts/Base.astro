@@ -10,6 +10,11 @@ const lines = dayLines(locale);
   // panel języka zamyka się po kliknięciu obok i klawiszem Escape
   addEventListener('click', (e) => document.querySelectorAll('.lang-switch[open]').forEach((d) => { if (!d.contains(e.target)) d.open = false; }));
   addEventListener('keydown', (e) => { if (e.key === 'Escape') document.querySelectorAll('.lang-switch[open]').forEach((d) => { d.open = false; d.querySelector('summary').focus(); }); });
+  // puls przycisku jak uderzenie serca: pełny przebieg także przy krótkim kliknięciu, stuknięciu i Enter (Web Animations, właściwość scale nie koliduje z animacjami CSS)
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const beat = (el) => { const b = el && el.closest && el.closest('.button, .nav-cta'); if (b && !calm.matches) b.animate([{ scale: 1 }, { scale: 0.94, offset: 0.3 }, { scale: 1.015, offset: 0.65 }, { scale: 1 }], { duration: 360, easing: 'ease-out' }); };
+  addEventListener('pointerdown', (e) => beat(e.target));
+  addEventListener('keydown', (e) => { if (e.key === 'Enter') beat(e.target); });
   const line = lines[(new Date().getDate() - 1) % lines.length];
   const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!motion) document.querySelectorAll('.brand-sport animateMotion').forEach((node) => node.remove());
