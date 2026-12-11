@@ -1,0 +1,7 @@
+---
+import { pagePairs, type Locale } from '../lib/site';
+const { locale } = Astro.props as { locale: Locale };
+const pair = pagePairs.find((p) => p.includes(Astro.url.pathname)) ?? pagePairs[0];
+const langs = [{ code: 'pl', label: 'Polski', href: pair[0] }, { code: 'en', label: 'English', href: pair[1] }] as const;
+---
+<details class="lang-switch"><summary aria-label={locale === 'pl' ? 'Język: polski. Zmień język' : 'Language: English. Change language'}><svg class="flag" aria-hidden="true"><use href={`#flag-${locale}`}/></svg><span>{locale.toUpperCase()}</span><svg class="lang-switch__arrow" viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></summary><ul>{langs.map((l) => <li><a href={l.href} hreflang={l.code} lang={l.code} aria-current={l.code === locale ? 'page' : undefined}><svg class="flag" aria-hidden="true"><use href={`#flag-${l.code}`}/></svg>{l.label}</a></li>)}</ul></details>
