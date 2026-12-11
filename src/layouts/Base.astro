@@ -7,6 +7,10 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 const lines = dayLines(locale);
 ---
 <!doctype html><html lang={locale}><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>{title} | SZALA.COACH</title><meta name="description" content={description}/><link rel="canonical" href={canonical}/><link rel="describedby" type="text/plain" href="/llms.txt"/><link rel="alternate" hreflang="pl" href={`https://szala.coach${Astro.url.pathname.replace(/^\/(en|pl)/, '/pl')}`}/><link rel="alternate" hreflang="en" href={`https://szala.coach${Astro.url.pathname.replace(/^\/(en|pl)/, '/en')}`}/><meta property="og:title" content={title}/><meta property="og:description" content={description}/><meta property="og:type" content="website"/>{image&&<meta property="og:image" content={new URL(image, Astro.site)}/>}<meta name="twitter:card" content={image?'summary_large_image':'summary'}/><script type="application/ld+json" set:html={JSON.stringify({'@context':'https://schema.org','@type':'Person',name:'Tomasz Szala',url:'https://szala.coach',jobTitle:'Professional Triathlete and Triathlon Coach',alumniOf:'Warsaw University of Technology'})}/></head><body><Header locale={locale}/><main><slot/></main><Footer locale={locale}/><script define:vars={{ lines }}>
+  const header = document.querySelector('.site-header');
+  const compact = () => header && header.classList.toggle('is-compact', scrollY > 40);
+  addEventListener('scroll', compact, { passive: true });
+  compact();
   const line = lines[(new Date().getDate() - 1) % lines.length];
   const motion = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   if (!motion) document.querySelectorAll('.brand-sport animateMotion').forEach((node) => node.remove());
