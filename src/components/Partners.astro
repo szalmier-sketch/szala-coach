@@ -9,5 +9,9 @@ const partners = [
   ['prinzwear', '/images/partners/prinzwear.png', 'Prinzwear', 'https://prinzwear.com/'],
   ['psn', '/images/partners/psn.png', 'PSN', 'https://psnonline.pl/en/']
 ];
+// Pętla przesuwa taśmę o połowę, więc połowa (2 komplety) musi być szersza od ekranu; kopie poza pierwszą są ukryte przed czytnikami i klawiaturą.
+const track = [...partners, ...partners, ...partners, ...partners];
 ---
-<section class="partners" aria-label={locale === 'pl' ? 'Partnerzy' : 'Partners'}><p class="eyebrow">{locale === 'pl' ? 'Partnerzy' : 'Partners'}</p><div class="partners__grid">{partners.map(([id, src, alt, href]) => <a class:list={['partner', `partner--${id}`]} href={href} target="_blank" rel="noreferrer" aria-label={`${locale === 'pl' ? 'Otwórz stronę partnera' : 'Open partner website'}: ${alt}`}><img src={src} alt={alt} loading="lazy"/></a>)}</div></section>
+<section class="partners" aria-label={locale === 'pl' ? 'Partnerzy' : 'Partners'}><div class="tasma"><div class="tasma__tor">{track.map(([id, src, alt, href], i) => i < partners.length
+  ? <a class:list={['partner', `partner--${id}`]} href={href} target="_blank" rel="noreferrer" aria-label={`${locale === 'pl' ? 'Otwórz stronę partnera' : 'Open partner website'}: ${alt}`}><img src={src} alt={alt}/></a>
+  : <span class:list={['partner', `partner--${id}`]} aria-hidden="true"><img src={src} alt=""/></span>)}</div></div></section>
