@@ -4,7 +4,7 @@ export const coachingApplicationUrl = 'https://forms.gle/Kvn7t1mB2oxVhXVZ8';
 const copy = {
   en: {
     nav: [['Home', '/en/'], ['About', '/en/about/'], ['Coaching', '/en/coaching/'], ['Lactate testing', '/en/lactate-testing/'], ['Stories', '/en/stories/'], ['Contact', '/en/contact/']],
-    menu: 'Menu', close: 'Close', coaching: 'Explore coaching', story: 'My story', contact: 'Start a conversation', consultation: 'Start coaching application',
+    menu: 'Menu', close: 'Close', coaching: 'Explore coaching', story: 'My story', contact: 'Start a conversation', consultation: 'Work with me',
     heroKicker: 'PRO triathlete · Kona PRO contender · triathlon coach · MSc in Aerospace Engineering',
     hero: 'I’ll get you ready for IRONMAN',
     heroCopy: 'Evidence-based triathlon coaching combining professional racing experience, engineering knowledge and individual athlete development.',
