@@ -1,6 +1,6 @@
 # SZALA.COACH
 
-> SZALA.COACH is the official website of Tomasz Szala: a Polish professional triathlete, triathlon coach, and aeronautical engineer. The website provides bilingual (Polish and English) information about professional racing, individual triathlon coaching, lactate testing, athlete stories, and starting a coaching application.
+> SZALA.COACH is the official website of Tomasz Szala: a Polish professional triathlete, triathlon coach, and aeronautical engineer. The website provides bilingual (Polish and English) information about professional racing, individual triathlon coaching, lactate testing, athlete stories, and the coaching form.
 
 Tomasz Szala combines professional racing experience with an engineering education and an individual, evidence-informed approach to endurance training. RN1 — Always Have Fun is a supporting personal philosophy; SZALA.COACH is the primary brand.
 
@@ -16,7 +16,7 @@ Tomasz Szala combines professional racing experience with an engineering educati
 - [Triathlon coaching — English](https://szala.coach/en/coaching/): Individual coaching for athletes preparing for triathlon, IRONMAN 70.3, full-distance IRONMAN, and long-distance events. Training is monitored and adapted through TrainingPeaks and performance analysis.
 - [Współpraca treningowa — Polski](https://szala.coach/pl/wspolpraca/): Indywidualne prowadzenie treningowe dla zawodników na różnych poziomach zaawansowania.
 - Coaching principles: individualisation; aerobic development; integration of swimming, cycling, and running; lactate-guided work where appropriate; long-term athlete development; practical adaptation to work and life commitments.
-- [Coaching application](https://forms.gle/Kvn7t1mB2oxVhXVZ8): Official form for beginning coaching cooperation. The form is currently in Polish.
+- [Coaching form](https://forms.gle/Kvn7t1mB2oxVhXVZ8): Official form for beginning coaching cooperation. The form is currently in Polish.
 
 ## Lactate testing
 
