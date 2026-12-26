@@ -1,0 +1,147 @@
+---
+import Base from '../../layouts/Base.astro';
+import { PSN } from '../../lib/fuel-calculator';
+import '../../styles/fuel-calculator.css';
+
+const title = 'Kalkulator paliwa na trening i start';
+const description = 'Kalkulator paliwa SZALA.COACH: węglowodany, płyny i sód na trening oraz start, z gotową rozpiską produktów PSN na rower i bieg.';
+---
+<Base locale="pl" title={title} description={description} hreflangEn={false}>
+  <section class="fuel-hero">
+    <p class="eyebrow eyebrow--signal">SZALA.COACH / Narzędzie</p>
+    <h1 class="display">Kalkulator paliwa na trening i start</h1>
+    <p>Ustaw czas, dyscyplinę, intensywność i warunki. Dostaniesz widełki węglowodanów, płynów i sodu oraz gotową rozpiskę pod gramatury PSN.</p>
+  </section>
+
+  <section class="fuel-shell" data-fuel-calculator>
+    <div class="fuel-layout">
+      <form class="fuel-panel" onsubmit="return false">
+        <h2>Sesja</h2>
+
+        <div class="fuel-field">
+          <div class="fuel-field__top">
+            <label for="czas_min">Czas treningu / startu</label>
+            <strong class="fuel-duration" data-fuel-duration>2 h</strong>
+          </div>
+          <input class="fuel-slider" id="czas_min" name="czas_min" type="range" min="30" max="360" step="15" value="120" />
+          <div class="fuel-scale"><span>30 min</span><span>6 h</span></div>
+          <div class="fuel-pills" role="group" aria-label="Szybki wybór czasu">
+            <button type="button" data-preset="45">45 min</button>
+            <button type="button" data-preset="75">75 min</button>
+            <button type="button" data-preset="120">2 h</button>
+            <button type="button" data-preset="180">3 h</button>
+            <button type="button" data-preset="240">4 h</button>
+            <button type="button" data-preset="300">5 h</button>
+          </div>
+        </div>
+
+        <div class="fuel-field">
+          <p class="fuel-label" id="label-dyscyplina">Dyscyplina</p>
+          <div class="fuel-seg" data-group="dyscyplina" role="group" aria-labelledby="label-dyscyplina">
+            <button type="button" data-value="rower" aria-pressed="true">Rower</button>
+            <button type="button" data-value="bieg" aria-pressed="false">Bieg</button>
+          </div>
+        </div>
+
+        <div class="fuel-field">
+          <p class="fuel-label" id="label-intensywnosc">Intensywność</p>
+          <div class="fuel-seg" data-group="intensywnosc" role="group" aria-labelledby="label-intensywnosc">
+            <button type="button" data-value="spokojny" aria-pressed="false">Spokojny tlen</button>
+            <button type="button" data-value="umiarkowany" aria-pressed="true">Umiarkowany</button>
+            <button type="button" data-value="mocny_start" aria-pressed="false">Mocny akcent / start</button>
+          </div>
+        </div>
+
+        <div class="fuel-field">
+          <p class="fuel-label" id="label-warunki">Warunki</p>
+          <div class="fuel-seg" data-group="warunki" role="group" aria-labelledby="label-warunki">
+            <button type="button" data-value="normalne" aria-pressed="true">Normalne</button>
+            <button type="button" data-value="upal_trenazer" aria-pressed="false">Upał / trenażer</button>
+          </div>
+        </div>
+
+        <div class="fuel-field" data-fuel-gel>
+          <p class="fuel-label" id="label-zel">Żele</p>
+          <div class="fuel-seg" data-group="zel" role="group" aria-labelledby="label-zel">
+            <button type="button" data-value="40" aria-pressed="true">HydroGel 40g (25 g CHO)</button>
+            <button type="button" data-value="max" aria-pressed="false">HydroGel MAX 64g (40 g CHO)</button>
+          </div>
+        </div>
+      </form>
+
+      <div class="fuel-results" aria-live="polite">
+        <h2>Rozpiska</h2>
+        <p class="fuel-live" data-fuel-live></p>
+        <div class="fuel-metrics">
+          <article class="fuel-metric">
+            <p class="eyebrow">Węglowodany</p>
+            <strong data-cho-label>45–60 g/h</strong>
+            <p data-cho-hint>Roboczo 50 g/h · łącznie 100 g</p>
+          </article>
+          <article class="fuel-metric">
+            <p class="eyebrow">Płyny</p>
+            <strong data-fluid-hourly>0,5–0,8 l/h</strong>
+            <p data-fluid-session>Na całą sesję 1–1,6 l · według pragnienia</p>
+          </article>
+          <article class="fuel-metric">
+            <p class="eyebrow">Sód</p>
+            <strong data-sodium-hourly>300–600 mg/h</strong>
+            <p data-sodium-session>Roboczo 450 mg/h · łącznie 900 mg</p>
+          </article>
+        </div>
+
+        <p class="fuel-disclosure">Współpraca z PSN — na co dzień sam trenuję i startuję na tych produktach, stąd gotowa rozpiska pod ich gramatury (wyniki w g/h możesz też przełożyć na inne źródła węgli).</p>
+
+        <div class="fuel-kit" data-fuel-kit></div>
+
+        <aside class="fuel-caffeine" data-fuel-caffeine hidden>
+          <p class="eyebrow">Kofeina — opcjonalnie</p>
+          <p data-fuel-caffeine-copy>Możesz zamienić 1× Fuel Drink na <a href={PSN.fuelCaffeine.href} target="_blank" rel="noopener noreferrer">PSN Fuel Drink z kofeiną</a> (100 mg) lub 1–2 żele na <a href={PSN.gelCaffeine.href} target="_blank" rel="noopener noreferrer">PSN HydroGel Caffeine 40g</a> (100 mg/szt.) — łącznie ok. 3 mg/kg, wyłącznie wcześniej przetestowane na treningu.</p>
+        </aside>
+
+        <div class="fuel-salt" data-fuel-salt-block>
+          <p class="eyebrow">Sól</p>
+          <p data-fuel-salt>Bez dodatkowej soli — sód z produktów PSN wystarczy.</p>
+          <p data-fuel-salt-hint hidden></p>
+        </div>
+
+        <article class="fuel-recovery" data-fuel-recovery>
+          <p class="eyebrow eyebrow--signal">Po sesji</p>
+          <p><a href={PSN.recovery.href} target="_blank" rel="noopener noreferrer">PSN Recovery</a>: 3 miarki (60 g) w 350–450 ml wody (21 g białka + 25,5 g CHO) w ciągu ~1 h po sesji. Przy masie >75–80 kg lub bardzo długim treningu: 4 miarki / 80 g = 28 g białka + 34 g CHO.</p>
+        </article>
+        <article class="fuel-meal" data-fuel-meal hidden>
+          <p class="eyebrow">Po sesji</p>
+          <p>Wystarczy normalny posiłek po treningu.</p>
+        </article>
+
+        <button class="button fuel-copy" type="button" data-fuel-copy>Kopiuj rozpiskę</button>
+        <div class="fuel-cta-row">
+          <a class="button button--outline" href={PSN.shop} target="_blank" rel="noopener noreferrer">Zobacz te produkty na psnonline.pl →</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="fuel-notes">
+      <article>
+        <h3>Jak przygotować hydrożel (PSN Fuel Drink)</h3>
+        <p>Saszetkę (82 g) rozpuść w 400–700 ml wody i odstaw na <strong>3–5 minut</strong>, aż powstanie płynny żel. Możesz dodać zwykłą sól (NaCl), ale <strong>nie mieszaj Fuel Drinka z elektrolitami zawierającymi wapń ani z mlekiem</strong> (wapń przedwcześnie ścina hydrożel w bidonie).</p>
+      </article>
+      <article>
+        <h3>Płyny i żołądek</h3>
+        <p>Pij <strong>według pragnienia</strong> — nie na zapas i nie „do jasnego moczu”. Dawki 60–90 g/h i kofeinę testuj najpierw na treningu; przy problemach żołądkowych zwolnij i bierz mniejsze porcje zamiast dolewać więcej płynów.</p>
+      </article>
+    </div>
+
+    <div class="fuel-coach">
+      <p>Chcesz ułożyć żywienie i trening pod konkretny start? Zobacz współpracę trenerską →</p>
+      <a class="button" href="/pl/#kontakt">Współpraca trenerska</a>
+    </div>
+
+    <p class="fuel-disclaimer">Ogólne widełki dla zdrowych dorosłych zawodników — nie zastępują indywidualnej porady medycznej ani dietetycznej.</p>
+  </section>
+</Base>
+
+<script>
+  import { initFuelCalculator } from '../../scripts/fuel-calculator';
+  initFuelCalculator();
+</script>
