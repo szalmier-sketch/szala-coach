@@ -31,6 +31,7 @@ import {
   type HealthStatus,
   type HistoryEntry,
   type HubTab,
+  type PartnerOffer,
   type SleepTpStatus,
   type TrendSeries,
   type WeekChoice,
@@ -108,6 +109,7 @@ export function initCheckin() {
   let hubTab: HubTab = 'checkin';
   let goals: CheckinGoals | null = null;
   let history: HistoryEntry[] = [];
+  let partners: PartnerOffer[] = [];
   let fromCache = false;
   const seriesOn: Record<TrendSeries, boolean> = { feeling: true, legs: true, sleep: true };
 
@@ -222,8 +224,28 @@ export function initCheckin() {
     setHidden('tab-checkin', tab !== 'checkin');
     setHidden('tab-goals', tab !== 'goals');
     setHidden('tab-summary', tab !== 'summary');
+    setHidden('tab-knowledge', tab !== 'knowledge');
     if (tab === 'goals') renderGoals();
     if (tab === 'summary') renderSummary();
+    if (tab === 'knowledge') renderPartners();
+  }
+
+  function renderPartners() {
+    const empty = partners.length === 0;
+    $('partners-empty').hidden = !empty;
+    const list = $('partners-list');
+    list.innerHTML = partners
+      .map((partner, index) => {
+        const href = /^https?:\/\//i.test(partner.url) ? partner.url : '';
+        const link = href
+          ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">Otwórz</a>`
+          : '';
+        const copy = partner.promoCode
+          ? `<button class="copy-code" type="button" data-copy-index="${index}">Kopiuj kod</button>`
+          : '';
+        return `<article class="partner-card"><div class="partner-card__top"><h3>${escapeHtml(partner.brand)}</h3>${partner.category ? `<span class="partner-pill">${escapeHtml(partner.category)}</span>` : ''}${partner.discountLabel ? `<span class="partner-badge">${escapeHtml(partner.discountLabel)}</span>` : ''}</div>${partner.notes ? `<p>${escapeHtml(partner.notes)}</p>` : ''}${partner.promoCode ? `<p class="partner-code">${escapeHtml(partner.promoCode)}</p>` : ''}<div class="partner-card__actions">${link}${copy}</div></article>`;
+      })
+      .join('');
   }
 
   function renderGoals() {
@@ -335,6 +357,7 @@ export function initCheckin() {
     previous = data.previous;
     goals = data.goals;
     history = data.history || [];
+    partners = data.partners || [];
     fromCache = cached;
     $('athlete-name').textContent = data.athlete.name || athleteFirstName;
     $('athlete-hello').textContent = `Cześć, ${athleteFirstName}`;
@@ -461,6 +484,22 @@ export function initCheckin() {
     btn.addEventListener('click', () => setTab(btn.dataset.tab as HubTab));
   });
 
+  $('partners-list').addEventListener('click', async (event) => {
+    const btn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-copy-index]');
+    if (!btn) return;
+    const partner = partners[Number(btn.dataset.copyIndex)];
+    if (!partner?.promoCode) return;
+    try {
+      await navigator.clipboard.writeText(partner.promoCode);
+      btn.textContent = 'Skopiowano!';
+      window.setTimeout(() => {
+        if (btn.isConnected) btn.textContent = 'Kopiuj kod';
+      }, 1600);
+    } catch {
+      btn.textContent = partner.promoCode;
+    }
+  });
+
   document.querySelectorAll<HTMLButtonElement>('[data-series]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const series = btn.dataset.series as TrendSeries;
@@ -512,6 +551,7 @@ export function initCheckin() {
       token = '';
       history = [];
       goals = null;
+      partners = [];
       const url = new URL(location.href);
       url.searchParams.delete('t');
       historyReplace(url);
@@ -557,7 +597,7 @@ export function initCheckin() {
       if (token) {
         clearDraft(token, week);
         const cached = readCache(token, week);
-        if (cached) writeCache(token, week, { ...cached, existing: payload, history, goals });
+        if (cached) writeCache(token, week, { ...cached, existing: payload, history, goals, partners });
       }
       fields = payload;
       $('checkin-form').hidden = true;

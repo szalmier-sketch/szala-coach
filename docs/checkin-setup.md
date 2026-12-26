@@ -2,11 +2,12 @@
 
 Prywatna, nieindeksowana strona dla zawodników. Nie linkuj jej w menu ani w stopce. W repozytorium nie umieszczaj imion zawodników, tokenów, adresów e-mail ani identyfikatorów TrainingPeaks.
 
-Na `/checkin/` są trzy zakładki:
+Na `/checkin/` są cztery zakładki:
 
 - **Check-in** — szybki tygodniowy formularz.
 - **Cele** — start A/B/C, cel bloku i notatka o strefach z pola `goals` w `doGet`.
 - **Podsumowania** — do 8 ostatnich tygodni z pola `history`, w tym kolumna `coach_feedback` pokazywana jako „Komentarz trenera”.
+- **Wiedza** — wskazówki treningowe oraz zniżki partnerskie z tablicy `partners` w `doGet`. Kody zniżek nie są wpisywane na stałe w repozytorium.
 
 ## Podgląd bez backendu
 

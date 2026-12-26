@@ -12,7 +12,7 @@ export type SleepTpStatus = 'matches' | 'mismatch' | 'no_data';
 export type AvailabilityMode = 'all_flex' | 'all_trip' | 'previous' | 'custom' | 'flexible';
 export type HealthStatus = 'ok' | 'issue';
 export type WeekChoice = 'upcoming' | 'current';
-export type HubTab = 'checkin' | 'goals' | 'summary';
+export type HubTab = 'checkin' | 'goals' | 'summary' | 'knowledge';
 export type TrendSeries = 'feeling' | 'legs' | 'sleep';
 
 export type Availability = Record<DayKey, DayStatus>;
@@ -66,6 +66,15 @@ export interface HistoryEntry {
   coach_feedback: string;
 }
 
+export interface PartnerOffer {
+  brand: string;
+  category: string;
+  discountLabel: string;
+  promoCode: string;
+  url: string;
+  notes: string;
+}
+
 export interface CheckinGetOk {
   ok: true;
   athlete: CheckinAthlete;
@@ -74,6 +83,7 @@ export interface CheckinGetOk {
   previous: Partial<CheckinFields> | null;
   goals: CheckinGoals | null;
   history: HistoryEntry[];
+  partners: PartnerOffer[];
 }
 
 export interface CheckinGetErr {
@@ -392,6 +402,26 @@ export function normalizeGoals(value: unknown): CheckinGoals | null {
   return goals;
 }
 
+export function normalizePartners(value: unknown): PartnerOffer[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => {
+      const record = asRecord(item);
+      if (!record) return null;
+      const brand = typeof record.brand === 'string' ? record.brand.trim() : '';
+      if (!brand) return null;
+      return {
+        brand,
+        category: typeof record.category === 'string' ? record.category.trim() : '',
+        discountLabel: typeof record.discountLabel === 'string' ? record.discountLabel.trim() : '',
+        promoCode: typeof record.promoCode === 'string' ? record.promoCode.trim() : '',
+        url: typeof record.url === 'string' ? record.url.trim() : '',
+        notes: typeof record.notes === 'string' ? record.notes.trim() : '',
+      } satisfies PartnerOffer;
+    })
+    .filter((item): item is PartnerOffer => Boolean(item));
+}
+
 export function normalizeHistory(value: unknown): HistoryEntry[] {
   if (!Array.isArray(value)) return [];
   return value
@@ -435,6 +465,7 @@ export function normalizeGetOk(raw: unknown, fallbackWeek: string): CheckinGetOk
     previous: asRecord(record.previous) as Partial<CheckinFields> | null,
     goals: normalizeGoals(record.goals),
     history: normalizeHistory(record.history),
+    partners: normalizePartners(record.partners),
   };
 }
 
@@ -629,5 +660,23 @@ export function demoCheckin(week: string, existing: Partial<CheckinFields> | nul
       updatedAt: `${today}T08:00:00.000Z`,
     },
     history: demoHistory(currentWeekMonday()),
+    partners: [
+      {
+        brand: 'Przykładowy partner — Żywienie',
+        category: 'Żywienie',
+        discountLabel: 'Kod demo',
+        promoCode: 'DEMO-SZALA',
+        url: 'https://example.com/demo-zywienie',
+        notes: 'Karta przykładowa do podglądu układu i przycisku kopiowania. To nie jest prawdziwa zniżka.',
+      },
+      {
+        brand: 'Przykładowy partner — Sprzęt',
+        category: 'Sprzęt',
+        discountLabel: 'Podgląd',
+        promoCode: '',
+        url: 'https://example.com/demo-sprzet',
+        notes: 'Druga karta przykładowa bez kodu, żeby sprawdzić układ bez przycisku Kopiuj kod.',
+      },
+    ],
   };
 }

@@ -83,6 +83,7 @@ import { DAY_KEYS, DAY_LABELS } from '../../lib/checkin';
           <button class="hub-tab is-active" type="button" data-tab="checkin" aria-pressed="true">Check-in</button>
           <button class="hub-tab" type="button" data-tab="goals" aria-pressed="false">Cele</button>
           <button class="hub-tab" type="button" data-tab="summary" aria-pressed="false">Podsumowania</button>
+          <button class="hub-tab" type="button" data-tab="knowledge" aria-pressed="false">Wiedza</button>
         </nav>
 
         <div id="tab-checkin">
@@ -230,6 +231,115 @@ import { DAY_KEYS, DAY_LABELS } from '../../lib/checkin';
             </div>
             <div id="history-list" class="history-list"></div>
           </div>
+        </div>
+
+        <div id="tab-knowledge" hidden>
+          <details class="knowledge-acc" open>
+            <summary>Trening i raportowanie w TP</summary>
+            <div class="knowledge-body">
+              <article>
+                <h3>Komentarz w TP w 3 konkretach (po akcentach i długich)</h3>
+                <p>(1) RPE 1–10 + nogi, (2) ile g węgli/h i płynów weszło, (3) co przeszkodziło (sen, wiatr, upał, ból). Po spokojnym tlenie bez przygód wystarczy RPE + buźka.</p>
+              </article>
+              <article>
+                <h3>Rozgrzewka i struktura</h3>
+                <p><code>tlen</code> leci jednym równym blokiem <code>ez</code> bez rozgrzewki; na <code>lt2</code> / <code>i3</code> / <code>vo2</code> zawsze bazowa rozgrzewka metaboliczna z bloku + aktywacja (a jeśli masz prehab, np. aktywację pośladków przed biegiem, rób go przed wyjściem z automatu).</p>
+              </article>
+              <article>
+                <h3>Skąd brać intensywność</h3>
+                <p>strefy, tempa i waty zawsze z bloków strukturalnych w TP/zegarku, nie z domysłów z opisu. Krótki słowniczek: <code>ez</code> = spokojny tlen, <code>lt1</code> = próg tlenowy, <code>lt2-</code> / <code>lt2+</code> = okolice progu mleczanowego, <code>vo2</code> = wysoka intensywność, <code>p.3'</code> = przerwa 3 min (aktywna, chyba że opisano „w staniu”).</p>
+              </article>
+              <article>
+                <h3>Zmiany w planie</h3>
+                <p>spokojny tlen możesz zamienić o 1 dzień sam bez pytania, ale <strong>nigdy dwa akcenty dzień po dniu</strong>. Wyjazdy i ograniczony czas wpisuj w niedzielnym check-inie; chorobę lub ból &gt;3/10 zgłaszaj od razu.</p>
+              </article>
+              <article>
+                <h3>Higiena danych w TP</h3>
+                <p>przed check-inem sprawdź, czy zegarek zsynchronizował treningi i sen; przy sile RX odhaczaj serie i ciężary w karcie.</p>
+              </article>
+            </div>
+          </details>
+
+          <details class="knowledge-acc">
+            <summary>Żywienie na treningu</summary>
+            <div class="knowledge-body">
+              <article>
+                <h3>Przed treningiem (2–3 h wcześniej)</h3>
+                <p>posiłek z węglowodanami (1–3 g/kg), umiarkowaną porcją białka i małą ilością tłuszczu oraz błonnika (np. owsianka z bananem, pieczywo pszenne z dżemem). Rano bez czasu: lekka przekąska 30–60 min przed (banan, tost z miodem, żel lub bidon napoju).</p>
+              </article>
+              <article>
+                <h3>W trakcie — do 75 min</h3>
+                <p>przy spokojnym treningu wystarczy woda. Przy mocnej sesji (interwały, próg, trenażer) lub na czczo: ok. 30 g węglowodanów (żel lub bidon).</p>
+              </article>
+              <article>
+                <h3>W trakcie — 75 min do 2,5 h</h3>
+                <p>30–60 g węglowodanów/h (napój, żel, banan). Im wyższa intensywność, tym bliżej 60 g/h.</p>
+              </article>
+              <article>
+                <h3>W trakcie — powyżej 2,5 h i treningi startowe</h3>
+                <p>60–90 g węglowodanów/h z mieszanki glukozy i fruktozy (rower zwykle 60–90 g/h, bieg 60–80 g/h). Wyższe dawki trenuj stopniowo (+5–10 g/h co tydzień).</p>
+              </article>
+              <article>
+                <h3>Płyny</h3>
+                <p>pij według pragnienia — orientacyjnie 0,5–0,8 l/h (w upale lub na trenażerze 0,8–1,0 l/h). Nie pij „na zapas” ani „do jasnego moczu”.</p>
+              </article>
+              <article>
+                <h3>Sód (elektrolity)</h3>
+                <p>300–600 mg sodu/h; więcej (do ok. 800 mg/h) tylko w upale lub przy obfitym, słonym poceniu.</p>
+              </article>
+              <article>
+                <h3>Po treningu</h3>
+                <p>po mocnej lub długiej sesji (i przy 2 treningach dziennie) w ciągu ~1 h zjedz węglowodany + 20–30 g białka. Po lekkim treningu wystarczy zwykły kolejny posiłek.</p>
+              </article>
+              <article>
+                <h3>3 najczęstsze błędy</h3>
+                <p>(1) niedojadanie w trakcie (spada jakość sesji i rośnie wieczorne podjadanie), (2) picie na siłę (gdy żołądek staje, zwolnij i bierz mniejsze porcje), (3) testowanie nowości lub ciężkiego błonnika/tłuszczu przed mocną sesją albo startem.</p>
+              </article>
+              <p class="knowledge-note">Ogólne wskazówki dla zdrowych dorosłych zawodników — nie zastępują indywidualnej porady medycznej.</p>
+            </div>
+          </details>
+
+          <details class="knowledge-acc">
+            <summary>Zdrowie — kiedy odpuścić</summary>
+            <div class="knowledge-body">
+              <article>
+                <h3>Reguła szyi przy infekcji</h3>
+                <p>lekki katar lub drapanie w gardle (powyżej szyi) bez gorączki → ewentualnie krótki, lekki rozruch (Z1/Z2). Kaszel, ucisk w klatce, gorączka, dreszcze, bóle mięśniowe lub nocne poty → pełny stop i wiadomość do trenera.</p>
+              </article>
+              <article>
+                <h3>Powrót po chorobie</h3>
+                <p>wracaj po 24–48 h bez gorączki (bez leków zbijających) i przy wyraźnie lepszym samopoczuciu. Pierwsze 2–3 dni wyłącznie spokojny ruch, bez mocnych akcentów.</p>
+              </article>
+              <article>
+                <h3>Zmęczenie mięśni vs ból alarmowy</h3>
+                <p>symetryczna ciężkość puszczająca po 10–15 min rozgrzewki jest OK. Ból ostry, kłujący, jednostronny, narastający w trakcie wysiłku, zmieniający krok/pozycję lub ból ścięgna/stawu &gt;48 h → przerwij i napisz do trenera.</p>
+              </article>
+              <article>
+                <h3>Zarwana noc</h3>
+                <p>jedna słaba noc (&lt;5–6 h snu) pozwala na lekki tlen, ale mocny akcent przełóż. Kilka słabych nocy z rzędu to sygnał do zdjęcia obciążeń.</p>
+              </article>
+              <article>
+                <h3>Sygnały przeciążenia</h3>
+                <p>tętno spoczynkowe wyższe o &gt;5–7 ud./min przez 2+ dni, ciężkie nogi od startu, brak mocy przy normalnym tętnie, rozdrażnienie lub spadek apetytu → daj znać przed jednostką.</p>
+              </article>
+              <article>
+                <h3>Czerwone flagi (STOP i lekarz)</h3>
+                <p>ból lub ucisk w klatce piersiowej, kołatanie serca, zawroty głowy, omdlenie, nietypowa duszność, gorączka &gt;38,5°C ponad 3 dni albo obrzęk / ostry uraz stawu.</p>
+              </article>
+              <article>
+                <h3>Złota zasada 15 minut</h3>
+                <p>jeśli po kwadransie rozgrzewki czujesz się gorzej niż przed wyjściem, nie dopychaj treningu na siłę — lepiej odpuścić 1 dzień niż stracić 3 tygodnie.</p>
+              </article>
+            </div>
+          </details>
+
+          <details class="knowledge-acc">
+            <summary>Zniżki i partnerzy</summary>
+            <div class="knowledge-body">
+              <p class="checkin-lead" id="partners-empty" hidden>Trener uzupełnia listę aktualnych zniżek partnerskich — pojawią się tutaj po aktywacji w arkuszu.</p>
+              <div id="partners-list" class="partner-list"></div>
+            </div>
+          </details>
         </div>
 
         <p class="hub-logout"><button class="logout-btn" type="button" data-logout>Zmień link / wyloguj</button></p>
