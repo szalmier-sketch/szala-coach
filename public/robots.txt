@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
+Disallow: /checkin/
 Sitemap: https://szala.coach/sitemap-index.xml

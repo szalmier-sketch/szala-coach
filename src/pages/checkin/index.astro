@@ -1,0 +1,174 @@
+---
+import '../../styles/global.css';
+import '../../styles/checkin.css';
+import { checkinApiUrl } from '../../config/checkin';
+import { DAY_KEYS, DAY_LABELS } from '../../lib/checkin';
+---
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Tygodniowy check-in | SZALA.COACH</title>
+    <meta name="description" content="Tygodniowy check-in zawodników SZALA.COACH." />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#f3f1e9" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="canonical" href="https://szala.coach/checkin/" />
+  </head>
+  <body class="checkin-body" data-checkin-api={checkinApiUrl}>
+    <div class="checkin-shell">
+      <header class="checkin-top">
+        <img class="checkin-logo" src="/images/brand/szala-coach-logo.png" alt="SZALA.COACH" width="1400" height="720" />
+        <p class="checkin-kicker">Check-in</p>
+      </header>
+
+      <section class="checkin-card" id="view-gate">
+        <p class="checkin-kicker">SZALA.COACH</p>
+        <h1>Check-in</h1>
+        <p class="checkin-lead">Tygodniowy check-in zawodników — otwórz swój indywidualny link od trenera.</p>
+      </section>
+
+      <section class="checkin-card" id="view-loading" hidden>
+        <p class="checkin-kicker">SZALA.COACH</p>
+        <h1>Check-in</h1>
+        <p class="checkin-lead">Wczytuję Twój tygodniowy check-in…</p>
+      </section>
+
+      <section class="checkin-card" id="view-unconfigured" hidden>
+        <p class="checkin-kicker">SZALA.COACH</p>
+        <h1>Check-in</h1>
+        <p class="checkin-lead">Check-in nie jest jeszcze podłączony. Ustaw PUBLIC_CHECKIN_API_URL albo otwórz podgląd: /checkin/?demo=1</p>
+      </section>
+
+      <section class="checkin-card" id="view-invalid" hidden>
+        <p class="checkin-kicker">SZALA.COACH</p>
+        <h1>Check-in</h1>
+        <p class="checkin-lead">Ten link jest nieprawidłowy albo wygasł. Poproś trenera o nowy indywidualny link.</p>
+      </section>
+
+      <section class="checkin-card" id="view-error" hidden>
+        <p class="checkin-kicker">SZALA.COACH</p>
+        <h1>Check-in</h1>
+        <p class="checkin-lead" id="error-copy">Nie udało się wczytać check-inu. Sprawdź połączenie i spróbuj ponownie.</p>
+        <p><button class="button" type="button" id="retry-btn">Spróbuj ponownie</button></p>
+      </section>
+
+      <section id="view-form" hidden>
+        <p class="checkin-demo" id="demo-banner" hidden>Podgląd demo — nic nie jest wysyłane do trenera</p>
+        <p class="checkin-hello" id="athlete-hello">Cześć</p>
+        <p class="checkin-name" id="athlete-name"></p>
+
+        <div class="checkin-week">
+          <p class="checkin-week__range" id="week-range"></p>
+          <div class="checkin-pills" role="group" aria-label="Wybór tygodnia">
+            <button class="checkin-pill is-active" type="button" data-group="week" data-value="upcoming" aria-pressed="true">Nadchodzący tydzień</button>
+            <button class="checkin-pill" type="button" data-group="week" data-value="current" aria-pressed="false">Bieżący tydzień</button>
+          </div>
+        </div>
+
+        <form class="checkin-card" id="checkin-form" novalidate>
+          <section class="checkin-section" style="border-top:0;padding-top:0">
+            <h2>Samopoczucie i nogi</h2>
+            <div class="checkin-field">
+              <div class="checkin-field__top">
+                <label for="feeling">Samopoczucie ogólne</label>
+                <span class="checkin-badge" id="feeling-value">7</span>
+              </div>
+              <input id="feeling" name="feeling" type="range" min="1" max="10" step="1" value="7" />
+              <p class="checkin-hint" id="feeling-label">7 = dobrze</p>
+            </div>
+            <div class="checkin-field">
+              <div class="checkin-field__top">
+                <label for="legs">Nogi / świeżość</label>
+                <span class="checkin-badge" id="legs-value">7</span>
+              </div>
+              <input id="legs" name="legs" type="range" min="1" max="10" step="1" value="7" />
+              <p class="checkin-hint" id="legs-label">7 = nieźle</p>
+            </div>
+          </section>
+
+          <section class="checkin-section">
+            <h2>Sen w TrainingPeaks</h2>
+            <div class="checkin-seg checkin-seg--3" role="group" aria-label="Zgodność snu z TrainingPeaks">
+              <button class="is-active" type="button" data-group="sleep" data-value="matches" aria-pressed="true">Zgadza się z TP</button>
+              <button type="button" data-group="sleep" data-value="mismatch" aria-pressed="false">Nie zgadza się / przekłamany</button>
+              <button type="button" data-group="sleep" data-value="no_data" aria-pressed="false">Brak danych w TP</button>
+            </div>
+            <div class="checkin-field" style="margin-top:14px">
+              <div class="checkin-field__top">
+                <label for="sleep_quality">Subiektywna jakość snu</label>
+                <span class="checkin-badge" id="sleep-value">7</span>
+              </div>
+              <input id="sleep_quality" name="sleep_quality" type="range" min="1" max="10" step="1" value="7" />
+              <p class="checkin-hint" id="sleep-label">7 = dobry</p>
+            </div>
+            <div class="checkin-note" id="sleep-note-wrap" hidden>
+              <label class="checkin-label" for="sleep_note">Ile realnie spałeś / co się nie zgadza?</label>
+              <input id="sleep_note" name="sleep_note" type="text" maxlength="160" autocomplete="off" />
+            </div>
+          </section>
+
+          <section class="checkin-section">
+            <h2>Dyspozycyjność na kolejny tydzień</h2>
+            <div class="checkin-pills" role="group" aria-label="Szybki wybór dyspozycyjności">
+              <button class="checkin-pill is-active" type="button" data-group="availability" data-value="all_flex" aria-pressed="true">Cały tydzień elastycznie</button>
+              <button class="checkin-pill" type="button" data-group="availability" data-value="all_trip" aria-pressed="false">Cały tydzień wyjazd</button>
+              <button class="checkin-pill" type="button" data-group="availability" data-value="previous" id="previous-preset" hidden aria-pressed="false">Jak w zeszłym tygodniu</button>
+            </div>
+            <button class="button button--outline days-toggle" type="button" id="days-toggle" aria-expanded="false" aria-controls="days-panel">Dostosuj pojedyncze dni (Pon–Nd) ▾</button>
+            <p class="days-summary" id="days-summary">Cały tydzień elastycznie</p>
+            <div class="days-panel" id="days-panel" hidden>
+              {DAY_KEYS.map((key) => (
+                <button class="day-row" type="button" data-day={key} data-status="flex">
+                  <span class="day-name">{DAY_LABELS[key]}</span>
+                  <span class="day-date"></span>
+                  <span class="day-status">Elastycznie</span>
+                </button>
+              ))}
+            </div>
+            <div class="checkin-note">
+              <label class="checkin-label" for="availability_note">Ograniczenia, np. praca, brak basenu/siłowni, start</label>
+              <input id="availability_note" name="availability_note" type="text" maxlength="160" autocomplete="off" />
+            </div>
+          </section>
+
+          <section class="checkin-section">
+            <h2>Zdrowie i ból</h2>
+            <div class="checkin-seg checkin-seg--2" role="group" aria-label="Zdrowie i ból">
+              <button class="is-active" type="button" data-group="health" data-value="ok" aria-pressed="true">Wszystko OK</button>
+              <button type="button" data-group="health" data-value="issue" aria-pressed="false">Coś boli lub choroba</button>
+            </div>
+            <div class="checkin-note" id="health-note-wrap" hidden>
+              <label class="checkin-label" for="health_note">Co się dzieje?</label>
+              <input id="health_note" name="health_note" type="text" maxlength="160" autocomplete="off" />
+            </div>
+          </section>
+
+          <section class="checkin-section">
+            <h2>Uwaga dla trenera (opcjonalnie)</h2>
+            <label class="sr-only" for="coach_note" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)">Uwaga dla trenera</label>
+            <textarea id="coach_note" name="coach_note" maxlength="400" rows="3"></textarea>
+          </section>
+
+          <p class="checkin-error" id="form-error" hidden></p>
+          <button class="button checkin-submit" type="submit" id="submit-btn">Wyślij check-in</button>
+        </form>
+      </section>
+
+      <section class="checkin-card checkin-saved" id="view-saved" hidden>
+        <p class="checkin-kicker">SZALA.COACH</p>
+        <h1>Zapisane</h1>
+        <p class="checkin-lead">Dzięki, zapisane dla trenera!</p>
+        <button class="button button--outline" type="button" id="edit-btn">Popraw i wyślij ponownie</button>
+      </section>
+
+      <p class="checkin-foot">SZALA.COACH · tygodniowy check-in</p>
+    </div>
+    <script>
+      import { initCheckin } from '../../scripts/checkin';
+      initCheckin();
+    </script>
+  </body>
+</html>
