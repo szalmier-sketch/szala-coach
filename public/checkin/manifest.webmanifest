@@ -1,0 +1,24 @@
+{
+  "name": "SZALA.COACH — Check-in",
+  "short_name": "Check-in",
+  "start_url": "/checkin/",
+  "scope": "/checkin/",
+  "display": "standalone",
+  "theme_color": "#252b25",
+  "background_color": "#252b25",
+  "lang": "pl",
+  "icons": [
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon.png",
+      "sizes": "48x48",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

@@ -24,6 +24,6 @@ const lines = dark ? '/images/brand/szala-coach-lines-dark.png' : '/images/brand
 <script>
   // SMIL itself ignores prefers-reduced-motion; pause it when the visitor asked for less motion.
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    document.querySelectorAll('svg.brand-sport').forEach((s) => { if (s.pauseAnimations) s.pauseAnimations(); });
+    document.querySelectorAll<SVGSVGElement>('svg.brand-sport').forEach((s) => { s.pauseAnimations?.(); });
   }
 </script>
