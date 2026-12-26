@@ -1,11 +1,11 @@
 /**
  * Public check-in API endpoint (Google Apps Script Web App).
- * Set PUBLIC_CHECKIN_API_URL at build time. Leave the fallback empty until
- * the owner provides the deployed Web App URL. Never put tokens or athlete
- * data in this file.
+ * PUBLIC_CHECKIN_API_URL overrides the fallback when set at build time.
+ * Never put athlete tokens, names, or sheet IDs in this file.
  */
-export const CHECKIN_API_FALLBACK = '';
+export const CHECKIN_API_FALLBACK =
+  'https://script.google.com/macros/s/AKfycbzGxURuavxmTZaUhE1eO0BhLtHDxQpQyhNlFuFXH3opwKvL2G9kI32uvuL07lE_yj-L/exec';
 
-export const checkinApiUrl = String(
-  import.meta.env.PUBLIC_CHECKIN_API_URL || CHECKIN_API_FALLBACK,
-).trim();
+export const checkinApiUrl =
+  String(import.meta.env.PUBLIC_CHECKIN_API_URL || '')
+    .trim() || CHECKIN_API_FALLBACK;

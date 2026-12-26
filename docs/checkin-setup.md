@@ -32,21 +32,23 @@ Frontend czyta adres Google Apps Script Web App z:
 PUBLIC_CHECKIN_API_URL
 ```
 
-Fallback (zwykle pusty) jest w `src/config/checkin.ts`. Adres Web App i tak trafia do zbudowanego JS, bo zmienna ma prefiks `PUBLIC_`. Tokeny zawodników zostają wyłącznie w indywidualnych linkach.
+Domyślny fallback jest w `src/config/checkin.ts`, więc GitHub Pages działa bez ręcznej zmiennej Actions. `PUBLIC_CHECKIN_API_URL` nadpisuje ten adres, jeśli jest ustawione. Adres Web App i tak trafia do zbudowanego JS, bo zmienna ma prefiks `PUBLIC_`. Tokeny zawodników zostają wyłącznie w indywidualnych linkach.
 
 ### Lokalnie
 
-Skopiuj `.env.example` do `.env` i wklej URL Web App:
+Lokalny `npm run dev` używa fallbacku z `src/config/checkin.ts`. Żeby nadpisać adres, ustaw w `.env`:
 
 ```bash
 PUBLIC_CHECKIN_API_URL=https://script.google.com/macros/s/REPLACE_ME/exec
 ```
 
-Potem `npm run dev` i otwórz `/checkin/?t=TOKEN`.
+Potem otwórz `/checkin/?t=TOKEN`.
 
 ### GitHub Actions / GitHub Pages
 
-Workflow `.github/workflows/deploy.yml` przekazuje zmienną do builda Astro.
+Workflow `.github/workflows/deploy.yml` przekazuje opcjonalną zmienną do builda Astro. Bez niej build używa fallbacku z `src/config/checkin.ts`.
+
+Żeby nadpisać adres:
 
 1. W repozytorium: **Settings → Secrets and variables → Actions → Variables**.
 2. Dodaj zmienną `PUBLIC_CHECKIN_API_URL` z URL-em Web App (`…/exec`).
