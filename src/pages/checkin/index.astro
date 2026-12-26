@@ -28,6 +28,7 @@ import { DAY_KEYS, DAY_LABELS } from '../../lib/checkin';
         <img class="checkin-logo" src="/images/brand/szala-coach-logo.png" alt="SZALA.COACH" width="1400" height="720" />
         <p class="checkin-kicker">Check-in</p>
       </header>
+      <p class="offline-pill" id="offline-pill" hidden>Tryb offline · szkic zapisuje się na telefonie</p>
 
       <p class="install-tip" id="install-tip" hidden>
         <span>Dodaj do ekranu głównego, żeby otwierać jak apkę</span>
@@ -198,7 +199,7 @@ import { DAY_KEYS, DAY_LABELS } from '../../lib/checkin';
           <div id="goals-content" hidden>
             <article class="goal-hero" id="goal-race-a" hidden>
               <p class="checkin-kicker">Start główny (A)</p>
-              <p class="goal-countdown" id="goal-a-countdown"></p>
+              <p class="race-pill" id="goal-a-countdown" data-race-countdown></p>
               <h2 id="goal-a-name"></h2>
               <p class="goal-date" id="goal-a-date"></p>
               <p class="goal-distance" id="goal-a-distance" hidden></p>
@@ -240,6 +241,7 @@ import { DAY_KEYS, DAY_LABELS } from '../../lib/checkin';
               <article>
                 <h3>Komentarz w TP w 3 konkretach (po akcentach i długich)</h3>
                 <p>(1) RPE 1–10 + nogi, (2) ile g węgli/h i płynów weszło, (3) co przeszkodziło (sen, wiatr, upał, ból). Po spokojnym tlenie bez przygód wystarczy RPE + buźka.</p>
+                <button class="button button--outline copy-template" type="button" id="copy-tp-template">Kopiuj szablon do TP</button>
               </article>
               <article>
                 <h3>Rozgrzewka i struktura</h3>
@@ -263,6 +265,34 @@ import { DAY_KEYS, DAY_LABELS } from '../../lib/checkin';
           <details class="knowledge-acc">
             <summary>Żywienie na treningu</summary>
             <div class="knowledge-body">
+              <section class="fuel-card" id="fuel-calculator">
+                <p class="checkin-kicker">Kalkulator paliwa na trening</p>
+                <p class="fuel-label">Czas treningu</p>
+                <div class="checkin-pills" role="group" aria-label="Czas treningu">
+                  <button class="checkin-pill is-active" type="button" data-fuel="duration" data-value="60" aria-pressed="true">≤ 60 min</button>
+                  <button class="checkin-pill" type="button" data-fuel="duration" data-value="75" aria-pressed="false">75 min</button>
+                  <button class="checkin-pill" type="button" data-fuel="duration" data-value="120" aria-pressed="false">2 h</button>
+                  <button class="checkin-pill" type="button" data-fuel="duration" data-value="180" aria-pressed="false">3 h</button>
+                  <button class="checkin-pill" type="button" data-fuel="duration" data-value="240" aria-pressed="false">4 h+</button>
+                </div>
+                <p class="fuel-label">Intensywność</p>
+                <div class="checkin-pills" role="group" aria-label="Intensywność">
+                  <button class="checkin-pill is-active" type="button" data-fuel="intensity" data-value="easy" aria-pressed="true">Spokojny tlen</button>
+                  <button class="checkin-pill" type="button" data-fuel="intensity" data-value="hard" aria-pressed="false">Mocny akcent / próg</button>
+                  <button class="checkin-pill" type="button" data-fuel="intensity" data-value="race" aria-pressed="false">Startowy / wyścig</button>
+                </div>
+                <p class="fuel-label">Warunki</p>
+                <div class="checkin-pills" role="group" aria-label="Warunki">
+                  <button class="checkin-pill is-active" type="button" data-fuel="condition" data-value="normal" aria-pressed="true">Normalne</button>
+                  <button class="checkin-pill" type="button" data-fuel="condition" data-value="heat" aria-pressed="false">Upał / trenażer</button>
+                </div>
+                <dl class="fuel-out">
+                  <div><dt>Węglowodany</dt><dd id="fuel-carbs">Woda (0 g/h)</dd><p class="checkin-hint" id="fuel-carbs-note">Na czczo lub przy mocniejszym akcencie: ok. 30 g</p></div>
+                  <div><dt>Płyny</dt><dd id="fuel-fluids">0,5–0,8 l/h · łącznie 0,5–0,8 l</dd></div>
+                  <div><dt>Sód</dt><dd id="fuel-sodium">300–600 mg/h</dd></div>
+                  <div><dt>Po treningu</dt><dd id="fuel-after">Wystarczy zwykły kolejny posiłek.</dd></div>
+                </dl>
+              </section>
               <article>
                 <h3>Przed treningiem (2–3 h wcześniej)</h3>
                 <p>posiłek z węglowodanami (1–3 g/kg), umiarkowaną porcją białka i małą ilością tłuszczu oraz błonnika (np. owsianka z bananem, pieczywo pszenne z dżemem). Rano bez czasu: lekka przekąska 30–60 min przed (banan, tost z miodem, żel lub bidon napoju).</p>
@@ -350,6 +380,9 @@ import { DAY_KEYS, DAY_LABELS } from '../../lib/checkin';
     <script>
       import { initCheckin } from '../../scripts/checkin';
       initCheckin();
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/checkin/sw.js', { scope: '/checkin/' }).catch(() => {});
+      }
     </script>
   </body>
 </html>

@@ -19,6 +19,7 @@ import {
   historyAverages,
   mergeFields,
   nextDayStatus,
+  isRacePast,
   raceCountdown,
   saveCheckin,
   upsertHistory,
@@ -36,6 +37,7 @@ import {
   type TrendSeries,
   type WeekChoice,
 } from '../lib/checkin';
+import { fuelPlan, TP_COMMENT_TEMPLATE, type FuelCondition, type FuelDuration, type FuelIntensity } from '../lib/fuel';
 import {
   clearDraft,
   clearSessionStorage,
@@ -257,7 +259,10 @@ export function initCheckin() {
     const raceA = goals.raceA;
     $('goal-race-a').hidden = !raceA;
     if (raceA) {
-      $('goal-a-countdown').textContent = raceCountdown(raceA.date);
+      const countdown = $('goal-a-countdown');
+      countdown.textContent = raceCountdown(raceA.date);
+      countdown.hidden = !raceCountdown(raceA.date);
+      countdown.classList.toggle('is-past', isRacePast(raceA.date));
       $('goal-a-name').textContent = raceA.name;
       $('goal-a-date').textContent = formatDatePl(raceA.date);
       const distance = $('goal-a-distance');
@@ -273,7 +278,7 @@ export function initCheckin() {
     side.innerHTML = extras
       .map(
         ({ label, race }) =>
-          `<article class="goal-row"><div><strong>${escapeHtml(label)} · ${escapeHtml(race.name)}</strong><span>${escapeHtml(formatDatePl(race.date))}</span></div><em>${escapeHtml(raceCountdown(race.date))}</em></article>`,
+          `<article class="goal-row"><div><strong>${escapeHtml(label)} · ${escapeHtml(race.name)}</strong><span>${escapeHtml(formatDatePl(race.date))}</span></div><em class="race-pill${isRacePast(race.date) ? ' is-past' : ''}" data-race-countdown>${escapeHtml(raceCountdown(race.date))}</em></article>`,
       )
       .join('');
 
@@ -610,6 +615,59 @@ export function initCheckin() {
       submitBtn.textContent = 'Wyślij check-in';
     }
   });
+
+  const fuelState = {
+    duration: 60 as FuelDuration,
+    intensity: 'easy' as FuelIntensity,
+    condition: 'normal' as FuelCondition,
+  };
+
+  function renderFuel() {
+    const plan = fuelPlan(fuelState.duration, fuelState.intensity, fuelState.condition);
+    $('fuel-carbs').textContent = plan.carbs;
+    $('fuel-carbs-note').textContent = plan.carbsNote;
+    $('fuel-carbs-note').hidden = !plan.carbsNote;
+    $('fuel-fluids').textContent = plan.fluids;
+    $('fuel-sodium').textContent = plan.sodium;
+    $('fuel-after').textContent = plan.after;
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('[data-fuel]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const group = btn.dataset.fuel;
+      const value = btn.dataset.value || '';
+      if (group === 'duration') fuelState.duration = Number(value) as FuelDuration;
+      if (group === 'intensity') fuelState.intensity = value as FuelIntensity;
+      if (group === 'condition') fuelState.condition = value as FuelCondition;
+      document.querySelectorAll<HTMLButtonElement>(`[data-fuel="${group}"]`).forEach((item) => {
+        const on = item === btn;
+        item.classList.toggle('is-active', on);
+        item.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      renderFuel();
+    });
+  });
+  renderFuel();
+
+  $('copy-tp-template').addEventListener('click', async () => {
+    const btn = $('copy-tp-template');
+    try {
+      await navigator.clipboard.writeText(TP_COMMENT_TEMPLATE);
+      btn.textContent = 'Skopiowano szablon!';
+      window.setTimeout(() => {
+        if (btn.isConnected) btn.textContent = 'Kopiuj szablon do TP';
+      }, 2000);
+    } catch {
+      btn.textContent = 'Nie udało się skopiować';
+    }
+  });
+
+  function syncOfflinePill() {
+    $('offline-pill').hidden = navigator.onLine;
+  }
+  window.addEventListener('online', syncOfflinePill);
+  window.addEventListener('offline', syncOfflinePill);
+  syncOfflinePill();
 
   maybeShowInstallTip();
 

@@ -331,6 +331,87 @@ try {
     await page.waitForFunction(() => document.querySelector('.copy-code')?.textContent === 'Skopiowano!');
     await context.close();
   });
+
+  await check('fuel calculator updates for easy 60 min and 3 h heat', async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto(`${BASE}/checkin/?demo=1`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-hub:not([hidden])');
+    await page.click('[data-tab="knowledge"]');
+    await page.locator('.knowledge-acc').nth(1).locator('summary').click();
+    assert((await page.locator('#fuel-carbs').textContent()) === 'Woda (0 g/h)', 'default carbs mismatch');
+    assert((await page.locator('#fuel-fluids').textContent())?.includes('0,5–0,8 l/h'), 'default fluids mismatch');
+    assert((await page.locator('#fuel-sodium').textContent()) === '300–600 mg/h', 'default sodium mismatch');
+    assert((await page.locator('#fuel-after').textContent()) === 'Wystarczy zwykły kolejny posiłek.', 'default recovery mismatch');
+    await page.click('[data-fuel="duration"][data-value="180"]');
+    await page.click('[data-fuel="condition"][data-value="heat"]');
+    assert((await page.locator('#fuel-carbs').textContent())?.includes('60–90 g/h'), '3 h carbs mismatch');
+    assert((await page.locator('#fuel-carbs').textContent())?.includes('180–270 g'), '3 h total carbs mismatch');
+    assert((await page.locator('#fuel-fluids').textContent())?.includes('0,8–1,0 l/h'), 'heat fluids mismatch');
+    assert((await page.locator('#fuel-fluids').textContent())?.includes('2,4–3 l'), '3 h heat fluid total mismatch');
+    assert((await page.locator('#fuel-sodium').textContent()) === '600–800 mg/h', 'heat sodium mismatch');
+    assert((await page.locator('#fuel-after').textContent())?.includes('20–30 g białka'), 'long session recovery mismatch');
+    await page.close();
+  });
+
+  await check('copy TP comment template', async () => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      permissions: ['clipboard-read', 'clipboard-write'],
+    });
+    const page = await context.newPage();
+    await page.goto(`${BASE}/checkin/?demo=1`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-hub:not([hidden])');
+    await page.click('[data-tab="knowledge"]');
+    await page.click('#copy-tp-template');
+    await page.waitForFunction(() => document.querySelector('#copy-tp-template')?.textContent === 'Skopiowano szablon!');
+    const clip = await page.evaluate(() => navigator.clipboard.readText());
+    assert(clip.includes('RPE: /10 | Nogi:'), 'template missing RPE line');
+    assert(clip.includes('Paliwo: g/h, płyny: l/h'), 'template missing fuel line');
+    await context.close();
+  });
+
+  await check('Cele countdown pills for future and past races', async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const today = new Date();
+    const ymd = (offset) => {
+      const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+    await mockApi(page, async (route) =>
+      json(route, {
+        ...samplePayload,
+        goals: {
+          ...samplePayload.goals,
+          raceA: { name: 'Start przyszły', date: ymd(10), distance: '70.3' },
+          raceB: { name: 'Start jutro', date: ymd(1) },
+          raceC: { name: 'Start przeszły', date: ymd(-3) },
+        },
+      }),
+    );
+    await page.goto(`${BASE}/checkin/?t=countdown-token`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-hub:not([hidden])');
+    await page.click('[data-tab="goals"]');
+    assert((await page.locator('#goal-a-countdown').textContent()) === 'za 10 dni · 1 tyg.', 'future race A pill mismatch');
+    const side = await page.locator('#goal-side').textContent();
+    assert(side?.includes('jutro'), 'tomorrow pill missing');
+    assert(side?.includes('zrealizowany'), 'past race pill missing');
+    await page.close();
+  });
+
+  await check('offline pill appears and draft survives offline reload path', async () => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await page.goto(`${BASE}/checkin/?demo=1`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-hub:not([hidden])');
+    await page.locator('#coach_note').fill('Szkic offline');
+    await context.setOffline(true);
+    await page.waitForSelector('#offline-pill:not([hidden])');
+    assert((await page.locator('#offline-pill').textContent())?.includes('Tryb offline'), 'offline pill copy missing');
+    assert((await page.locator('#coach_note').inputValue()) === 'Szkic offline', 'draft lost while offline');
+    await context.setOffline(false);
+    await page.waitForSelector('#offline-pill', { state: 'hidden' });
+    await context.close();
+  });
 } finally {
   await browser.close();
   if (preview) preview.kill('SIGTERM');

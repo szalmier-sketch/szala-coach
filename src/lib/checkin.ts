@@ -339,13 +339,25 @@ export function formatWeekRange(monday: string): string {
   return `${formatDayShort(monday)} – ${formatDayShort(addDays(monday, 6))}`;
 }
 
-export function raceCountdown(dateYmd: string, today = warsawYmd()): string {
+export function localYmd(date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function raceCountdown(dateYmd: string, today = localYmd()): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateYmd)) return '';
   const days = diffDays(today, dateYmd);
-  if (days > 1) return `Za ${days} dni`;
-  if (days === 1) return 'Za 1 dzień';
-  if (days === 0) return 'Dzisiaj!';
-  return 'Zakończony';
+  if (days < 0) return 'zrealizowany';
+  if (days === 0) return 'dziś!';
+  if (days === 1) return 'jutro';
+  const weeks = Math.floor(days / 7);
+  return weeks >= 1 ? `za ${days} dni · ${weeks} tyg.` : `za ${days} dni`;
+}
+
+export function isRacePast(dateYmd: string, today = localYmd()): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(dateYmd) && diffDays(today, dateYmd) < 0;
 }
 
 export function availabilitySummary(fields: CheckinFields): string {

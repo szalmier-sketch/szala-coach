@@ -7,7 +7,7 @@ Na `/checkin/` są cztery zakładki:
 - **Check-in** — szybki tygodniowy formularz.
 - **Cele** — start A/B/C, cel bloku i notatka o strefach z pola `goals` w `doGet`.
 - **Podsumowania** — do 8 ostatnich tygodni z pola `history`, w tym kolumna `coach_feedback` pokazywana jako „Komentarz trenera”.
-- **Wiedza** — wskazówki treningowe oraz zniżki partnerskie z tablicy `partners` w `doGet`. Kody zniżek nie są wpisywane na stałe w repozytorium.
+- **Wiedza** — wskazówki treningowe, kalkulator paliwa, szablon komentarza TP oraz zniżki partnerskie z tablicy `partners` w `doGet`. Kody zniżek nie są wpisywane na stałe w repozytorium.
 
 ## Podgląd bez backendu
 
