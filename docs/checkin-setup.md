@@ -1,6 +1,12 @@
-# Tygodniowy check-in (`/checkin/`)
+# Check-in zawodnika (`/checkin/`)
 
 Prywatna, nieindeksowana strona dla zawodników. Nie linkuj jej w menu ani w stopce. W repozytorium nie umieszczaj imion zawodników, tokenów, adresów e-mail ani identyfikatorów TrainingPeaks.
+
+Na `/checkin/` są trzy zakładki:
+
+- **Check-in** — szybki tygodniowy formularz.
+- **Cele** — start A/B/C, cel bloku i notatka o strefach z pola `goals` w `doGet`.
+- **Podsumowania** — do 8 ostatnich tygodni z pola `history`, w tym kolumna `coach_feedback` pokazywana jako „Komentarz trenera”.
 
 ## Podgląd bez backendu
 
@@ -10,9 +16,13 @@ Lokalnie albo na podglądzie:
 /checkin/?demo=1
 ```
 
-Tryb demo pokazuje formularz z ogólną etykietą „Zawodnik” i zapisuje odpowiedzi tylko w `sessionStorage` przeglądarki.
+Tryb demo wypełnia wszystkie trzy zakładki przykładowymi danymi z ogólną etykietą „Jan Kowalski (Podgląd)”. Zapis zostaje w przeglądarce i nic nie idzie do trenera.
 
-Bez parametru `?t=` strona pokazuje wyłącznie kartę z prośbą o indywidualny link od trenera.
+Bez parametru `?t=` strona najpierw sprawdza zapisany token w `localStorage` (`szala_checkin_token`). Jeśli go nie ma, pokazuje kartę z prośbą o indywidualny link od trenera. „Zmień link / wyloguj” czyści zapis.
+
+## Aplikacja na ekranie głównym
+
+Manifest PWA jest tylko pod `/checkin/manifest.webmanifest` i jest podlinkowany wyłącznie ze strony check-inu. `start_url` i `scope` to `/checkin/`.
 
 ## Endpoint API
 
@@ -47,6 +57,8 @@ Nie zapisuj tokenów zawodników w Variables, Secrets używanych w frontendzie, 
 ### Kontrakt
 
 - `GET  <API_URL>?t=<token>&week=<YYYY-MM-DD>` — `week` to poniedziałek tygodnia.
+- Odpowiedź może zawierać `goals` oraz `history` (do 8 tygodni, od najnowszego). Brak tych pól nie może wywalać strony.
+- W `history` kolumna `coach_feedback` to komentarz trenera widoczny dla zawodnika.
 - `POST <API_URL>` z `Content-Type: text/plain;charset=utf-8` i JSON-em check-inu (bez preflight CORS przy Apps Script).
 
 Szczegóły pól formularza są w `src/lib/checkin.ts`.

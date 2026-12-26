@@ -7,28 +7,51 @@ import {
   LEGS_LABELS,
   SLEEP_LABELS,
   addDays,
+  availabilityModeLabel,
   availabilitySummary,
   defaultAvailability,
   defaultFields,
   demoCheckin,
   fetchCheckin,
+  formatAxisDate,
+  formatDatePl,
   formatWeekRange,
+  historyAverages,
   mergeFields,
   nextDayStatus,
+  raceCountdown,
   saveCheckin,
+  upsertHistory,
   weekMonday,
   type AvailabilityMode,
   type CheckinFields,
   type CheckinGetOk,
+  type CheckinGoals,
   type DayKey,
   type HealthStatus,
+  type HistoryEntry,
+  type HubTab,
   type SleepTpStatus,
+  type TrendSeries,
   type WeekChoice,
 } from '../lib/checkin';
+import {
+  clearDraft,
+  clearSessionStorage,
+  dismissInstallTip,
+  installTipDismissed,
+  isStandaloneDisplay,
+  readCache,
+  readDraft,
+  readSavedToken,
+  saveToken,
+  writeCache,
+  writeDraft,
+} from '../lib/checkin-storage';
 
-const DEMO_STORE = 'szala-checkin-demo';
+const DEMO_TOKEN = 'demo';
 
-type View = 'gate' | 'loading' | 'unconfigured' | 'invalid' | 'error' | 'form' | 'saved';
+type View = 'gate' | 'loading' | 'unconfigured' | 'invalid' | 'error' | 'hub';
 
 function $(id: string): HTMLElement {
   const el = document.getElementById(id);
@@ -49,23 +72,9 @@ function setHidden(id: string, hidden: boolean) {
 }
 
 function setView(view: View) {
-  (['gate', 'loading', 'unconfigured', 'invalid', 'error', 'form', 'saved'] as View[]).forEach((name) => {
+  (['gate', 'loading', 'unconfigured', 'invalid', 'error', 'hub'] as View[]).forEach((name) => {
     setHidden(`view-${name}`, name !== view);
   });
-}
-
-function readDemoStore(): Record<string, CheckinFields> {
-  try {
-    return JSON.parse(sessionStorage.getItem(DEMO_STORE) || '{}') as Record<string, CheckinFields>;
-  } catch {
-    return {};
-  }
-}
-
-function writeDemoStore(week: string, fields: CheckinFields) {
-  const store = readDemoStore();
-  store[week] = fields;
-  sessionStorage.setItem(DEMO_STORE, JSON.stringify(store));
 }
 
 function scoreLabel(kind: 'feeling' | 'legs' | 'sleep', value: number): string {
@@ -73,11 +82,22 @@ function scoreLabel(kind: 'feeling' | 'legs' | 'sleep', value: number): string {
   return `${value} = ${table[value] ?? ''}`.trim();
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}
+
 export function initCheckin() {
   const params = new URLSearchParams(location.search);
   const demo = params.get('demo') === '1';
-  const token = (params.get('t') || '').trim();
+  const urlToken = (params.get('t') || '').trim();
   const apiUrl = (document.body.dataset.checkinApi || checkinApiUrl || '').trim();
+
+  let token = demo ? DEMO_TOKEN : urlToken || readSavedToken();
+  if (!demo && urlToken) saveToken(urlToken);
 
   let weekChoice: WeekChoice = 'upcoming';
   let week = weekMonday(weekChoice);
@@ -85,6 +105,11 @@ export function initCheckin() {
   let previous: Partial<CheckinFields> | null = null;
   let daysOpen = false;
   let athleteFirstName = '';
+  let hubTab: HubTab = 'checkin';
+  let goals: CheckinGoals | null = null;
+  let history: HistoryEntry[] = [];
+  let fromCache = false;
+  const seriesOn: Record<TrendSeries, boolean> = { feeling: true, legs: true, sleep: true };
 
   const feeling = input('feeling');
   const legs = input('legs');
@@ -95,6 +120,11 @@ export function initCheckin() {
   const coachNote = textarea('coach_note');
   const form = $('checkin-form') as HTMLFormElement;
   const submitBtn = $('submit-btn') as HTMLButtonElement;
+
+  function persistDraft() {
+    if (!token) return;
+    writeDraft(token, week, readForm());
+  }
 
   function syncSlider(kind: 'feeling' | 'legs' | 'sleep', el: HTMLInputElement) {
     const value = Number(el.value);
@@ -130,7 +160,7 @@ export function initCheckin() {
 
   function applyMode(mode: AvailabilityMode) {
     fields.availability_mode = mode;
-    if (mode === 'all_flex') fields.availability = defaultAvailability('flex');
+    if (mode === 'all_flex' || mode === 'flexible') fields.availability = defaultAvailability('flex');
     if (mode === 'all_trip') fields.availability = defaultAvailability('trip');
     if (mode === 'previous' && previous) {
       const merged = mergeFields(previous);
@@ -138,9 +168,10 @@ export function initCheckin() {
       fields.availability_mode = 'previous';
       if (merged.availability_note) fields.availability_note = merged.availability_note;
     }
-    setPressed('availability', mode);
+    setPressed('availability', mode === 'flexible' ? 'all_flex' : mode);
     availabilityNote.value = fields.availability_note;
     renderDays();
+    persistDraft();
   }
 
   function fillForm(next: CheckinFields) {
@@ -157,7 +188,7 @@ export function initCheckin() {
     syncSlider('sleep', sleepQuality);
     setPressed('sleep', fields.sleep_tp_status);
     setPressed('health', fields.health_status);
-    setPressed('availability', fields.availability_mode);
+    setPressed('availability', fields.availability_mode === 'flexible' ? 'all_flex' : fields.availability_mode);
     $('sleep-note-wrap').hidden = fields.sleep_tp_status === 'matches';
     $('health-note-wrap').hidden = fields.health_status !== 'issue';
     $('previous-preset').hidden = !previous;
@@ -172,7 +203,7 @@ export function initCheckin() {
       sleep_tp_status: fields.sleep_tp_status,
       sleep_quality: Number(sleepQuality.value),
       sleep_note: fields.sleep_tp_status === 'matches' ? '' : sleepNote.value.trim(),
-      availability_mode: fields.availability_mode,
+      availability_mode: fields.availability_mode === 'flexible' ? 'all_flex' : fields.availability_mode,
       availability: { ...fields.availability },
       availability_note: availabilityNote.value.trim(),
       health_status: fields.health_status,
@@ -181,18 +212,154 @@ export function initCheckin() {
     };
   }
 
-  function showForm(data: CheckinGetOk) {
+  function setTab(tab: HubTab) {
+    hubTab = tab;
+    document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((btn) => {
+      const on = btn.dataset.tab === tab;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    setHidden('tab-checkin', tab !== 'checkin');
+    setHidden('tab-goals', tab !== 'goals');
+    setHidden('tab-summary', tab !== 'summary');
+    if (tab === 'goals') renderGoals();
+    if (tab === 'summary') renderSummary();
+  }
+
+  function renderGoals() {
+    const empty = !goals;
+    $('goals-empty').hidden = !empty;
+    $('goals-content').hidden = empty;
+    if (!goals) return;
+
+    const raceA = goals.raceA;
+    $('goal-race-a').hidden = !raceA;
+    if (raceA) {
+      $('goal-a-countdown').textContent = raceCountdown(raceA.date);
+      $('goal-a-name').textContent = raceA.name;
+      $('goal-a-date').textContent = formatDatePl(raceA.date);
+      const distance = $('goal-a-distance');
+      distance.hidden = !raceA.distance;
+      distance.textContent = raceA.distance || '';
+    }
+
+    const side = $('goal-side');
+    const extras = [
+      goals.raceB ? { label: 'Start B', race: goals.raceB } : null,
+      goals.raceC ? { label: 'Start C', race: goals.raceC } : null,
+    ].filter((item): item is { label: string; race: NonNullable<CheckinGoals['raceB']> } => Boolean(item));
+    side.innerHTML = extras
+      .map(
+        ({ label, race }) =>
+          `<article class="goal-row"><div><strong>${escapeHtml(label)} · ${escapeHtml(race.name)}</strong><span>${escapeHtml(formatDatePl(race.date))}</span></div><em>${escapeHtml(raceCountdown(race.date))}</em></article>`,
+      )
+      .join('');
+
+    $('goal-block').hidden = !goals.blockGoal;
+    $('goal-block-copy').textContent = goals.blockGoal;
+    $('goal-zones').hidden = !goals.zonesNote;
+    $('goal-zones-copy').textContent = goals.zonesNote;
+  }
+
+  function renderChart(rows: HistoryEntry[]) {
+    const width = 320;
+    const height = 168;
+    const pad = { l: 22, r: 8, t: 10, b: 28 };
+    const innerW = width - pad.l - pad.r;
+    const innerH = height - pad.t - pad.b;
+    const x = (i: number) => pad.l + (rows.length === 1 ? innerW / 2 : (i * innerW) / (rows.length - 1));
+    const y = (value: number) => pad.t + ((10 - value) / 9) * innerH;
+    const line = (key: 'feeling' | 'legs' | 'sleep_quality', color: string, series: TrendSeries) => {
+      if (!seriesOn[series]) return '';
+      const points = rows
+        .map((row, i) => (row[key] >= 1 ? `${x(i).toFixed(1)},${y(row[key]).toFixed(1)}` : ''))
+        .filter(Boolean);
+      if (!points.length) return '';
+      const dots = rows
+        .map((row, i) =>
+          row[key] >= 1
+            ? `<circle cx="${x(i).toFixed(1)}" cy="${y(row[key]).toFixed(1)}" r="3" fill="${color}" />`
+            : '',
+        )
+        .join('');
+      return `<polyline fill="none" stroke="${color}" stroke-width="2" points="${points.join(' ')}" />${dots}`;
+    };
+    const guides = [1, 4, 7, 10]
+      .map((tick) => {
+        const yy = y(tick).toFixed(1);
+        return `<line x1="${pad.l}" x2="${width - pad.r}" y1="${yy}" y2="${yy}" stroke="rgba(16,19,16,.12)" /><text x="2" y="${Number(yy) + 3}" font-size="9" fill="#5b625b">${tick}</text>`;
+      })
+      .join('');
+    const labels = rows
+      .map((row, i) => `<text x="${x(i).toFixed(1)}" y="${height - 8}" text-anchor="middle" font-size="9" fill="#5b625b">${formatAxisDate(row.week)}</text>`)
+      .join('');
+    $('trend-chart').innerHTML = `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Trend samopoczucia, nóg i snu">${guides}${line('feeling', '#101310', 'feeling')}${line('legs', '#7d9500', 'legs')}${line('sleep_quality', '#1f6f78', 'sleep')}${labels}</svg>`;
+  }
+
+  function renderSummary() {
+    const empty = history.length === 0;
+    $('summary-empty').hidden = !empty;
+    $('summary-content').hidden = empty;
+    if (empty) return;
+
+    const avg = historyAverages(history);
+    $('avg-strip').innerHTML = `
+      <div><strong>${avg.feeling ?? '—'}</strong><span>Samopoczucie</span></div>
+      <div><strong>${avg.legs ?? '—'}</strong><span>Nogi</span></div>
+      <div><strong>${avg.sleep ?? '—'}</strong><span>Sen</span></div>
+      <div><strong>${avg.weeks}</strong><span>Tygodnie</span></div>
+    `;
+
+    const chronological = [...history].slice(0, 8).reverse();
+    renderChart(chronological);
+
+    $('history-list').innerHTML = history
+      .map((item) => {
+        const tags = [
+          availabilityModeLabel(item.availability_mode),
+          item.health_status === 'issue' ? item.health_note || 'Zdrowie: uwaga' : 'Zdrowie OK',
+        ]
+          .map((tag) => `<span class="history-tag">${escapeHtml(tag)}</span>`)
+          .join('');
+        const note = item.coach_note ? `<p class="checkin-hint">${escapeHtml(item.coach_note)}</p>` : '';
+        const feedback = item.coach_feedback
+          ? `<aside class="coach-feedback"><p class="checkin-kicker">Komentarz trenera</p><p>${escapeHtml(item.coach_feedback)}</p></aside>`
+          : '';
+        return `<article class="history-card"><h3>${escapeHtml(formatWeekRange(item.week))}</h3><div class="history-badges"><span class="checkin-badge">${item.feeling || '—'}</span><span class="checkin-badge">${item.legs || '—'}</span><span class="checkin-badge">${item.sleep_quality || '—'}</span></div><div class="history-tags">${tags}</div>${note}${feedback}</article>`;
+      })
+      .join('');
+  }
+
+  function showHub(data: CheckinGetOk, cached = false) {
     athleteFirstName = data.athlete.firstName || data.athlete.name || 'Zawodniku';
     previous = data.previous;
+    goals = data.goals;
+    history = data.history || [];
+    fromCache = cached;
     $('athlete-name').textContent = data.athlete.name || athleteFirstName;
     $('athlete-hello').textContent = `Cześć, ${athleteFirstName}`;
     week = data.week || week;
     $('week-range').textContent = formatWeekRange(week);
     setPressed('week', weekChoice);
-    fillForm(mergeFields(data.existing));
+    const draft = token ? readDraft(token, week) : null;
+    fillForm(draft ? mergeFields(draft) : mergeFields(data.existing));
     $('form-error').hidden = true;
     $('demo-banner').hidden = !demo;
-    setView('form');
+    $('cache-note').hidden = !fromCache;
+    $('offline-banner').hidden = true;
+    $('checkin-form').hidden = false;
+    $('view-saved').hidden = true;
+    submitBtn.disabled = false;
+    submitBtn.textContent = 'Wyślij check-in';
+    setView('hub');
+    setTab(hubTab);
+    maybeShowInstallTip();
+  }
+
+  function maybeShowInstallTip() {
+    const tip = $('install-tip');
+    const mobile = window.matchMedia('(max-width: 820px)').matches;
+    tip.hidden = !mobile || isStandaloneDisplay() || installTipDismissed();
   }
 
   async function loadWeek() {
@@ -201,8 +368,9 @@ export function initCheckin() {
     setPressed('week', weekChoice);
 
     if (demo) {
-      const stored = readDemoStore()[week] ?? null;
-      showForm(demoCheckin(week, stored));
+      const payload = demoCheckin(week, readDraft(DEMO_TOKEN, week));
+      const storedHistory = history.length ? history : payload.history;
+      showHub({ ...payload, history: storedHistory, existing: readDraft(DEMO_TOKEN, week) });
       return;
     }
 
@@ -218,31 +386,51 @@ export function initCheckin() {
         setView(data.error === 'invalid_token' ? 'invalid' : 'error');
         return;
       }
-      showForm(data);
+      writeCache(token, week, data);
+      showHub(data, false);
     } catch {
+      const cached = readCache(token, week);
+      if (cached) {
+        showHub({ ...cached, week }, true);
+        $('offline-banner').hidden = false;
+        return;
+      }
       $('error-copy').textContent = 'Nie udało się wczytać check-inu. Sprawdź połączenie i spróbuj ponownie.';
       setView('error');
     }
   }
 
+  function bindDraft(el: HTMLElement) {
+    el.addEventListener('input', persistDraft);
+    el.addEventListener('change', persistDraft);
+  }
+
   feeling.addEventListener('input', () => {
     fields.feeling = Number(feeling.value);
     syncSlider('feeling', feeling);
+    persistDraft();
   });
   legs.addEventListener('input', () => {
     fields.legs = Number(legs.value);
     syncSlider('legs', legs);
+    persistDraft();
   });
   sleepQuality.addEventListener('input', () => {
     fields.sleep_quality = Number(sleepQuality.value);
     syncSlider('sleep', sleepQuality);
+    persistDraft();
   });
+  bindDraft(sleepNote);
+  bindDraft(availabilityNote);
+  bindDraft(healthNote);
+  bindDraft(coachNote);
 
   document.querySelectorAll<HTMLButtonElement>('[data-group="sleep"]').forEach((btn) => {
     btn.addEventListener('click', () => {
       fields.sleep_tp_status = btn.dataset.value as SleepTpStatus;
       setPressed('sleep', fields.sleep_tp_status);
       $('sleep-note-wrap').hidden = fields.sleep_tp_status === 'matches';
+      persistDraft();
     });
   });
 
@@ -251,6 +439,7 @@ export function initCheckin() {
       fields.health_status = btn.dataset.value as HealthStatus;
       setPressed('health', fields.health_status);
       $('health-note-wrap').hidden = fields.health_status !== 'issue';
+      persistDraft();
     });
   });
 
@@ -262,8 +451,23 @@ export function initCheckin() {
     btn.addEventListener('click', () => {
       const next = btn.dataset.value as WeekChoice;
       if (next === weekChoice) return;
+      persistDraft();
       weekChoice = next;
       void loadWeek();
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => setTab(btn.dataset.tab as HubTab));
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-series]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const series = btn.dataset.series as TrendSeries;
+      seriesOn[series] = !seriesOn[series];
+      btn.classList.toggle('is-active', seriesOn[series]);
+      btn.setAttribute('aria-pressed', seriesOn[series] ? 'true' : 'false');
+      renderChart([...history].slice(0, 8).reverse());
     });
   });
 
@@ -279,17 +483,41 @@ export function initCheckin() {
       fields.availability_mode = 'custom';
       setPressed('availability', 'custom');
       renderDays();
+      persistDraft();
     });
   });
 
   $('retry-btn').addEventListener('click', () => {
     void loadWeek();
   });
+  $('offline-retry').addEventListener('click', () => {
+    void loadWeek();
+  });
 
   $('edit-btn').addEventListener('click', () => {
-    setView('form');
+    $('view-saved').hidden = true;
+    $('checkin-form').hidden = false;
     submitBtn.disabled = false;
     submitBtn.textContent = 'Wyślij check-in';
+  });
+
+  $('install-tip-dismiss').addEventListener('click', () => {
+    dismissInstallTip();
+    $('install-tip').hidden = true;
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-logout]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      clearSessionStorage();
+      token = '';
+      history = [];
+      goals = null;
+      const url = new URL(location.href);
+      url.searchParams.delete('t');
+      historyReplace(url);
+      setView('gate');
+      $('install-tip').hidden = true;
+    });
   });
 
   form.addEventListener('submit', async (event) => {
@@ -306,20 +534,44 @@ export function initCheckin() {
     submitBtn.textContent = 'Zapisywanie…';
 
     try {
-      if (demo) {
-        writeDemoStore(week, payload);
-      } else {
-        await saveCheckin(apiUrl, { token, week, ...payload });
+      let updatedAt = new Date().toISOString();
+      if (!demo) {
+        const saved = await saveCheckin(apiUrl, { token, week, ...payload });
+        updatedAt = saved.updatedAt || updatedAt;
+      }
+      const previousEntry = history.find((item) => item.week === week);
+      history = upsertHistory(history, {
+        week,
+        updatedAt,
+        feeling: payload.feeling,
+        legs: payload.legs,
+        sleep_tp_status: payload.sleep_tp_status,
+        sleep_quality: payload.sleep_quality,
+        sleep_note: payload.sleep_note,
+        availability_mode: payload.availability_mode,
+        health_status: payload.health_status,
+        health_note: payload.health_note,
+        coach_note: payload.coach_note,
+        coach_feedback: previousEntry?.coach_feedback || '',
+      });
+      if (token) {
+        clearDraft(token, week);
+        const cached = readCache(token, week);
+        if (cached) writeCache(token, week, { ...cached, existing: payload, history, goals });
       }
       fields = payload;
-      setView('saved');
+      $('checkin-form').hidden = true;
+      $('view-saved').hidden = false;
     } catch {
       $('form-error').hidden = false;
       $('form-error').textContent = 'Nie udało się zapisać. Spróbuj ponownie za chwilę.';
+      $('offline-banner').hidden = false;
       submitBtn.disabled = false;
       submitBtn.textContent = 'Wyślij check-in';
     }
   });
+
+  maybeShowInstallTip();
 
   if (!demo && !token) {
     setView('gate');
@@ -327,4 +579,8 @@ export function initCheckin() {
   }
 
   void loadWeek();
+}
+
+function historyReplace(url: URL) {
+  window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
 }

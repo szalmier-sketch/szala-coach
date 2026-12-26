@@ -1,4 +1,6 @@
 export const CHECKIN_TZ = 'Europe/Warsaw';
+export const TOKEN_KEY = 'szala_checkin_token';
+export const INSTALL_TIP_KEY = 'szala_checkin_install_dismissed';
 
 export const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 export type DayKey = (typeof DAY_KEYS)[number];
@@ -7,9 +9,11 @@ export const DAY_STATUSES = ['flex', 'limited', 'off', 'trip'] as const;
 export type DayStatus = (typeof DAY_STATUSES)[number];
 
 export type SleepTpStatus = 'matches' | 'mismatch' | 'no_data';
-export type AvailabilityMode = 'all_flex' | 'all_trip' | 'previous' | 'custom';
+export type AvailabilityMode = 'all_flex' | 'all_trip' | 'previous' | 'custom' | 'flexible';
 export type HealthStatus = 'ok' | 'issue';
 export type WeekChoice = 'upcoming' | 'current';
+export type HubTab = 'checkin' | 'goals' | 'summary';
+export type TrendSeries = 'feeling' | 'legs' | 'sleep';
 
 export type Availability = Record<DayKey, DayStatus>;
 
@@ -32,12 +36,44 @@ export interface CheckinAthlete {
   firstName: string;
 }
 
+export interface RaceGoal {
+  name: string;
+  date: string;
+  distance?: string;
+}
+
+export interface CheckinGoals {
+  raceA: RaceGoal | null;
+  raceB: RaceGoal | null;
+  raceC: RaceGoal | null;
+  blockGoal: string;
+  zonesNote: string;
+  updatedAt: string;
+}
+
+export interface HistoryEntry {
+  week: string;
+  updatedAt: string;
+  feeling: number;
+  legs: number;
+  sleep_tp_status: SleepTpStatus;
+  sleep_quality: number;
+  sleep_note: string;
+  availability_mode: string;
+  health_status: HealthStatus;
+  health_note: string;
+  coach_note: string;
+  coach_feedback: string;
+}
+
 export interface CheckinGetOk {
   ok: true;
   athlete: CheckinAthlete;
   week: string;
   existing: Partial<CheckinFields> | null;
   previous: Partial<CheckinFields> | null;
+  goals: CheckinGoals | null;
+  history: HistoryEntry[];
 }
 
 export interface CheckinGetErr {
@@ -156,7 +192,13 @@ export function isSleepTpStatus(value: unknown): value is SleepTpStatus {
 }
 
 export function isAvailabilityMode(value: unknown): value is AvailabilityMode {
-  return value === 'all_flex' || value === 'all_trip' || value === 'previous' || value === 'custom';
+  return (
+    value === 'all_flex' ||
+    value === 'all_trip' ||
+    value === 'previous' ||
+    value === 'custom' ||
+    value === 'flexible'
+  );
 }
 
 export function isHealthStatus(value: unknown): value is HealthStatus {
@@ -189,9 +231,10 @@ export function mergeFields(partial: Partial<CheckinFields> | null | undefined):
   const base = defaultFields();
   if (!partial) return base;
   const availability = normalizeAvailability(partial.availability);
-  const mode = isAvailabilityMode(partial.availability_mode)
+  let mode = isAvailabilityMode(partial.availability_mode)
     ? partial.availability_mode
     : inferAvailabilityMode(availability);
+  if (mode === 'flexible') mode = 'all_flex';
   return {
     feeling: clampScore(partial.feeling, base.feeling),
     legs: clampScore(partial.legs, base.legs),
@@ -226,6 +269,13 @@ export function addDays(ymd: string, days: number): string {
   return new Date(Date.UTC(y, m - 1, d + days, 12)).toISOString().slice(0, 10);
 }
 
+export function diffDays(fromYmd: string, toYmd: string): number {
+  const a = parseYmd(fromYmd);
+  const b = parseYmd(toYmd);
+  const ms = Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d);
+  return Math.round(ms / 86400000);
+}
+
 /** ISO weekday: Monday = 1 … Sunday = 7. Calendar dates are timezone-independent. */
 export function weekdayMon1(ymd: string): number {
   const { y, m, d } = parseYmd(ymd);
@@ -258,12 +308,40 @@ export function formatDayShort(ymd: string): string {
   }).format(new Date(Date.UTC(y, m - 1, d, 12)));
 }
 
+export function formatDatePl(ymd: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return ymd;
+  const { y, m, d } = parseYmd(ymd);
+  return new Intl.DateTimeFormat('pl-PL', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(y, m - 1, d, 12)));
+}
+
+export function formatAxisDate(ymd: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return ymd;
+  const { m, d } = parseYmd(ymd);
+  return `${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}`;
+}
+
 export function formatWeekRange(monday: string): string {
   return `${formatDayShort(monday)} – ${formatDayShort(addDays(monday, 6))}`;
 }
 
+export function raceCountdown(dateYmd: string, today = warsawYmd()): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateYmd)) return '';
+  const days = diffDays(today, dateYmd);
+  if (days > 1) return `Za ${days} dni`;
+  if (days === 1) return 'Za 1 dzień';
+  if (days === 0) return 'Dzisiaj!';
+  return 'Zakończony';
+}
+
 export function availabilitySummary(fields: CheckinFields): string {
-  if (fields.availability_mode === 'all_flex') return 'Cały tydzień elastycznie';
+  if (fields.availability_mode === 'all_flex' || fields.availability_mode === 'flexible') {
+    return 'Cały tydzień elastycznie';
+  }
   if (fields.availability_mode === 'all_trip') return 'Cały tydzień wyjazd';
   const custom = DAY_KEYS.filter((key) => fields.availability[key] !== 'flex').map(
     (key) => `${DAY_LABELS[key]}: ${DAY_STATUS_LABELS[fields.availability[key]].toLowerCase()}`,
@@ -275,10 +353,126 @@ export function availabilitySummary(fields: CheckinFields): string {
   return custom.join(' · ');
 }
 
+export function availabilityModeLabel(mode: string): string {
+  if (mode === 'all_flex' || mode === 'flexible') return 'Elastycznie';
+  if (mode === 'all_trip') return 'Wyjazd';
+  if (mode === 'previous') return 'Jak w zeszłym tygodniu';
+  if (mode === 'custom') return 'Dni dopasowane';
+  return mode || 'Dyspozycyjność';
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
+}
+
+function normalizeRace(value: unknown): RaceGoal | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const name = typeof record.name === 'string' ? record.name.trim() : '';
+  if (!name) return null;
+  return {
+    name,
+    date: typeof record.date === 'string' ? record.date : '',
+    distance: typeof record.distance === 'string' ? record.distance : undefined,
+  };
+}
+
+export function normalizeGoals(value: unknown): CheckinGoals | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const goals: CheckinGoals = {
+    raceA: normalizeRace(record.raceA),
+    raceB: normalizeRace(record.raceB),
+    raceC: normalizeRace(record.raceC),
+    blockGoal: typeof record.blockGoal === 'string' ? record.blockGoal.trim() : '',
+    zonesNote: typeof record.zonesNote === 'string' ? record.zonesNote.trim() : '',
+    updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : '',
+  };
+  if (!goals.raceA && !goals.raceB && !goals.raceC && !goals.blockGoal && !goals.zonesNote) return null;
+  return goals;
+}
+
+export function normalizeHistory(value: unknown): HistoryEntry[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => {
+      const record = asRecord(item);
+      if (!record || typeof record.week !== 'string') return null;
+      return {
+        week: record.week,
+        updatedAt: typeof record.updatedAt === 'string' ? record.updatedAt : '',
+        feeling: clampScore(record.feeling, 0) || 0,
+        legs: clampScore(record.legs, 0) || 0,
+        sleep_tp_status: isSleepTpStatus(record.sleep_tp_status) ? record.sleep_tp_status : 'matches',
+        sleep_quality: clampScore(record.sleep_quality, 0) || 0,
+        sleep_note: typeof record.sleep_note === 'string' ? record.sleep_note : '',
+        availability_mode: typeof record.availability_mode === 'string' ? record.availability_mode : '',
+        health_status: isHealthStatus(record.health_status) ? record.health_status : 'ok',
+        health_note: typeof record.health_note === 'string' ? record.health_note : '',
+        coach_note: typeof record.coach_note === 'string' ? record.coach_note : '',
+        coach_feedback: typeof record.coach_feedback === 'string' ? record.coach_feedback : '',
+      } satisfies HistoryEntry;
+    })
+    .filter((item): item is HistoryEntry => Boolean(item))
+    .slice(0, 8);
+}
+
+export function normalizeGetOk(raw: unknown, fallbackWeek: string): CheckinGetOk | CheckinGetErr {
+  const record = asRecord(raw);
+  if (!record) return { ok: false, error: 'invalid_response' };
+  if (record.ok !== true) {
+    return { ok: false, error: typeof record.error === 'string' ? record.error : 'invalid_response' };
+  }
+  const athlete = asRecord(record.athlete) || {};
+  return {
+    ok: true,
+    athlete: {
+      name: typeof athlete.name === 'string' ? athlete.name : '',
+      firstName: typeof athlete.firstName === 'string' ? athlete.firstName : '',
+    },
+    week: typeof record.week === 'string' && record.week ? record.week : fallbackWeek,
+    existing: asRecord(record.existing) as Partial<CheckinFields> | null,
+    previous: asRecord(record.previous) as Partial<CheckinFields> | null,
+    goals: normalizeGoals(record.goals),
+    history: normalizeHistory(record.history),
+  };
+}
+
+export function historyAverages(history: HistoryEntry[]) {
+  const logged = history.filter((item) => item.feeling || item.legs || item.sleep_quality);
+  const avg = (key: 'feeling' | 'legs' | 'sleep_quality') => {
+    const values = logged.map((item) => item[key]).filter((n) => n >= 1);
+    if (!values.length) return null;
+    return Math.round((values.reduce((sum, n) => sum + n, 0) / values.length) * 10) / 10;
+  };
+  return {
+    weeks: logged.length,
+    feeling: avg('feeling'),
+    legs: avg('legs'),
+    sleep: avg('sleep_quality'),
+  };
+}
+
+export function upsertHistory(history: HistoryEntry[], entry: HistoryEntry): HistoryEntry[] {
+  const next = history.filter((item) => item.week !== entry.week);
+  next.unshift(entry);
+  return next.slice(0, 8);
+}
+
 export function withQuery(base: string, params: Record<string, string>): string {
   const url = new URL(base);
   for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value);
   return url.toString();
+}
+
+async function fetchWithTimeout(url: string, init: RequestInit, ms = 12000): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function fetchCheckin(
@@ -286,20 +480,20 @@ export async function fetchCheckin(
   token: string,
   week: string,
 ): Promise<CheckinGetResponse> {
-  const response = await fetch(withQuery(apiUrl, { t: token, week }), {
+  const response = await fetchWithTimeout(withQuery(apiUrl, { t: token, week }), {
     method: 'GET',
     redirect: 'follow',
     cache: 'no-store',
   });
   if (!response.ok) throw new Error('network');
-  return (await response.json()) as CheckinGetResponse;
+  return normalizeGetOk(await response.json(), week);
 }
 
 export async function saveCheckin(
   apiUrl: string,
   body: CheckinFields & { token: string; week: string },
 ): Promise<CheckinPostOk> {
-  const response = await fetch(apiUrl, {
+  const response = await fetchWithTimeout(apiUrl, {
     method: 'POST',
     redirect: 'follow',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -311,11 +505,94 @@ export async function saveCheckin(
   return data;
 }
 
-/** Local preview payload. Uses a generic label only — never a real athlete name. */
+function demoHistory(currentMonday: string): HistoryEntry[] {
+  const rows: Array<Omit<HistoryEntry, 'week' | 'updatedAt'>> = [
+    {
+      feeling: 8,
+      legs: 7,
+      sleep_tp_status: 'matches',
+      sleep_quality: 8,
+      sleep_note: '',
+      availability_mode: 'flexible',
+      health_status: 'ok',
+      health_note: '',
+      coach_note: 'Weekend spokojniejszy, basen był otwarty.',
+      coach_feedback: 'Dobre nogi po spokojniejszym weekendzie. Zostawiamy objętość, dokładamy jeden akcent progowy.',
+    },
+    {
+      feeling: 6,
+      legs: 5,
+      sleep_tp_status: 'mismatch',
+      sleep_quality: 6,
+      sleep_note: 'Dwie krótkie noce przez pracę.',
+      availability_mode: 'custom',
+      health_status: 'ok',
+      health_note: '',
+      coach_note: '',
+      coach_feedback: '',
+    },
+    {
+      feeling: 7,
+      legs: 7,
+      sleep_tp_status: 'matches',
+      sleep_quality: 7,
+      sleep_note: '',
+      availability_mode: 'flexible',
+      health_status: 'ok',
+      health_note: '',
+      coach_note: '',
+      coach_feedback: 'Trzymaj sen powyżej 7 godzin. Jakość sesji jest ważniejsza niż dokładanie kilometrów.',
+    },
+    {
+      feeling: 5,
+      legs: 6,
+      sleep_tp_status: 'no_data',
+      sleep_quality: 5,
+      sleep_note: 'Zegarek nie zapisał snu.',
+      availability_mode: 'flexible',
+      health_status: 'issue',
+      health_note: 'Lekki katar, bez gorączki.',
+      coach_note: 'Treningi tlenowe zrobione.',
+      coach_feedback: '',
+    },
+    {
+      feeling: 7,
+      legs: 8,
+      sleep_tp_status: 'matches',
+      sleep_quality: 8,
+      sleep_note: '',
+      availability_mode: 'all_trip',
+      health_status: 'ok',
+      health_note: '',
+      coach_note: 'Wyjazd służbowy, bieganie zamiast roweru.',
+      coach_feedback: '',
+    },
+    {
+      feeling: 8,
+      legs: 7,
+      sleep_tp_status: 'matches',
+      sleep_quality: 7,
+      sleep_note: '',
+      availability_mode: 'flexible',
+      health_status: 'ok',
+      health_note: '',
+      coach_note: '',
+      coach_feedback: '',
+    },
+  ];
+  return rows.map((row, index) => ({
+    ...row,
+    week: addDays(currentMonday, -7 * (index + 1)),
+    updatedAt: `${addDays(currentMonday, -7 * (index + 1))}T18:00:00.000Z`,
+  }));
+}
+
+/** Local preview payload. Uses a generic placeholder name only — never a real athlete. */
 export function demoCheckin(week: string, existing: Partial<CheckinFields> | null): CheckinGetOk {
+  const today = warsawYmd();
   return {
     ok: true,
-    athlete: { name: 'Zawodnik', firstName: 'Zawodnik' },
+    athlete: { name: 'Jan Kowalski (Podgląd)', firstName: 'Jan' },
     week,
     existing,
     previous: {
@@ -336,5 +613,21 @@ export function demoCheckin(week: string, existing: Partial<CheckinFields> | nul
       availability_note: '',
       health_status: 'ok',
     },
+    goals: {
+      raceA: {
+        name: 'IRONMAN 70.3',
+        date: addDays(today, 95),
+        distance: '70.3',
+      },
+      raceB: {
+        name: 'Półmaraton przygotowawczy',
+        date: addDays(today, 38),
+      },
+      raceC: null,
+      blockGoal: 'Ustabilizować próg na rowerze i spokojnie odbudować regularność pływania przed blokiem startowym.',
+      zonesNote: 'LT1 i LT2 według ostatniego testu. Strefy traktujemy jako punkt odniesienia, nie sztywny limit.',
+      updatedAt: `${today}T08:00:00.000Z`,
+    },
+    history: demoHistory(currentWeekMonday()),
   };
 }
