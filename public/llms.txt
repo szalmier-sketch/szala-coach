@@ -38,6 +38,7 @@ Tomasz Szala combines professional racing experience with an engineering educati
 - [Polish home](https://szala.coach/pl/): Polska wersja strony głównej.
 - [Contact — English](https://szala.coach/en/contact/)
 - [Kontakt — Polski](https://szala.coach/pl/kontakt/)
+- [Kalkulator paliwa — Polski](https://szala.coach/pl/kalkulator-paliwa/): Kalkulator węglowodanów, płynów i sodu na trening oraz start, z rozpiską produktów PSN.
 - [XML sitemap](https://szala.coach/sitemap-index.xml): Canonical URL inventory with Polish and English alternates.
 
 ## Content and citation guidance
