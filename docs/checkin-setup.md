@@ -27,6 +27,8 @@ Manifest PWA jest tylko pod `/checkin/manifest.webmanifest` i jest podlinkowany 
 
 Na iPhonie aplikacja z ekranu głównego ma osobny `localStorage` niż Safari, dlatego samo zapisanie tokenu w przeglądarce nie wystarcza. Token zostaje w adresie startowym, w cookie oraz — gdy pierwsze uruchomienie i tak zgubi parametr — w polu na karcie bez tokenu.
 
+Po otwarciu indywidualnego linku (albo `/checkin/?demo=1`) strona pokazuje jedną kartę „Dodaj check-in do telefonu”. Na Androidzie i w Chrome przycisk **Dodaj do ekranu** wywołuje systemowe okno instalacji; gdy przeglądarka go nie udostępnia, zostaje krótka wskazówka z menu `⋮`. Na iPhonie i iPadzie przycisk **Jak dodać** otwiera trzy kroki Safari. W przeglądarce wbudowanej w Messengera, WhatsAppa, Instagrama albo Facebooka karta najpierw prosi o otwarcie linku w Safari. **Nie teraz** i `×` chowają kartę w `localStorage`. Karta znika w trybie standalone i po zdarzeniu `appinstalled`.
+
 ## Endpoint API
 
 Frontend czyta adres Google Apps Script Web App z:
