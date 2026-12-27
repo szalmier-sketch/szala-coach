@@ -2,6 +2,31 @@ export const CHECKIN_TZ = 'Europe/Warsaw';
 export const TOKEN_KEY = 'szala_checkin_token';
 export const INSTALL_TIP_KEY = 'szala_checkin_install_dismissed';
 
+export function extractCheckinToken(raw: string): string {
+  const value = raw.trim();
+  if (!value) return '';
+
+  const queryMatch = value.match(/[?&]t=([^&#]*)/i);
+  if (queryMatch) {
+    try {
+      return decodeURIComponent(queryMatch[1].replace(/\+/g, ' ')).trim();
+    } catch {
+      return queryMatch[1].trim();
+    }
+  }
+
+  if (/^https?:\/\//i.test(value) || value.includes('/') || value.includes('?')) {
+    try {
+      const url = new URL(value, 'https://szala.coach');
+      return (url.searchParams.get('t') || '').trim();
+    } catch {
+      return '';
+    }
+  }
+
+  return value;
+}
+
 export const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 export type DayKey = (typeof DAY_KEYS)[number];
 

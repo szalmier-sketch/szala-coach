@@ -15,6 +15,7 @@ import {
   defaultFields,
   demoCheckin,
   demoFieldsForWeek,
+  extractCheckinToken,
   fetchCheckin,
   formatAxisDate,
   formatDatePl,
@@ -103,7 +104,7 @@ export function initCheckin() {
   const apiUrl = (document.body.dataset.checkinApi || checkinApiUrl || '').trim();
 
   let token = demo ? DEMO_TOKEN : urlToken || readSavedToken();
-  if (!demo && urlToken) saveToken(urlToken);
+  if (!demo && token) rememberAthleteSession(token);
 
   let week = currentWeekMonday();
   let fields = defaultFields();
@@ -409,7 +410,8 @@ export function initCheckin() {
   function maybeShowInstallTip() {
     const tip = $('install-tip');
     const mobile = window.matchMedia('(max-width: 820px)').matches;
-    tip.hidden = !mobile || isStandaloneDisplay() || installTipDismissed();
+    const hubVisible = !$('view-hub').hidden;
+    tip.hidden = !hubVisible || !mobile || isStandaloneDisplay() || installTipDismissed();
   }
 
   async function loadWeek(options: { keepHub?: boolean } = {}) {
@@ -609,9 +611,28 @@ export function initCheckin() {
       const url = new URL(location.href);
       url.searchParams.delete('t');
       historyReplace(url);
+      resetManifestLink();
+      const gateInput = document.getElementById('gate-link') as HTMLInputElement | null;
+      if (gateInput) gateInput.value = '';
+      $('gate-error').hidden = true;
       setView('gate');
       $('install-tip').hidden = true;
     });
+  });
+
+  $('gate-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const pasted = extractCheckinToken(input('gate-link').value);
+    if (!pasted) {
+      $('gate-error').hidden = false;
+      $('gate-error').textContent = 'Wklej pełny indywidualny link od trenera albo sam token.';
+      input('gate-link').focus();
+      return;
+    }
+    $('gate-error').hidden = true;
+    token = pasted;
+    rememberAthleteSession(token);
+    void loadWeek();
   });
 
   form.addEventListener('submit', async (event) => {
@@ -718,7 +739,7 @@ export function initCheckin() {
   window.addEventListener('offline', syncOfflinePill);
   syncOfflinePill();
 
-  maybeShowInstallTip();
+  $('install-tip').hidden = true;
 
   if (!demo && !token) {
     setView('gate');
@@ -730,4 +751,19 @@ export function initCheckin() {
 
 function historyReplace(url: URL) {
   window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+}
+
+function rememberAthleteSession(nextToken: string) {
+  saveToken(nextToken);
+  const url = new URL(location.href);
+  url.searchParams.set('t', nextToken);
+  url.searchParams.delete('demo');
+  historyReplace(url);
+  const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+  if (link) link.href = `/checkin/manifest.webmanifest?t=${encodeURIComponent(nextToken)}`;
+}
+
+function resetManifestLink() {
+  const link = document.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+  if (link) link.href = '/checkin/manifest.webmanifest';
 }

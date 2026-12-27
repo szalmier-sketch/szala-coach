@@ -7,6 +7,8 @@
 .checkin-card{background:#fff;border:1px solid var(--line);padding:22px 18px 20px}
 .checkin-card h1,.checkin-hello{margin:0 0 8px;font:600 32px/1.05 var(--display);letter-spacing:-.03em;text-transform:uppercase}
 .checkin-lead{margin:0;color:#3d443d;font-size:16px;line-height:1.45}
+.gate-form{display:grid;gap:10px;margin-top:18px}
+.gate-form .checkin-submit{margin-top:4px}
 .checkin-hello{font-size:28px}
 .checkin-name{margin:0 0 14px;font:700 13px var(--body);letter-spacing:.06em;text-transform:uppercase;color:#5b625b}
 .checkin-week{display:grid;gap:8px;margin:0 0 18px}

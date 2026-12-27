@@ -18,16 +18,54 @@ function writeJson(key: string, value: unknown) {
   localStorage.setItem(key, JSON.stringify(value));
 }
 
-export function readSavedToken(): string {
+function cookieSuffix(maxAge: number) {
+  const secure = location.protocol === 'https:' ? '; Secure' : '';
+  return `; Path=/checkin; Max-Age=${maxAge}; SameSite=Lax${secure}`;
+}
+
+function readTokenCookie(): string {
   try {
-    return (localStorage.getItem(TOKEN_KEY) || '').trim();
+    const match = document.cookie.match(/(?:^|; )szala_checkin_token=([^;]*)/);
+    if (!match) return '';
+    return decodeURIComponent(match[1]).trim();
   } catch {
     return '';
   }
 }
 
+function writeTokenCookie(token: string) {
+  document.cookie = `${TOKEN_KEY}=${encodeURIComponent(token)}${cookieSuffix(31536000)}`;
+}
+
+function clearTokenCookie() {
+  document.cookie = `${TOKEN_KEY}=${cookieSuffix(0)}`;
+}
+
+export function readSavedToken(): string {
+  try {
+    const stored = (localStorage.getItem(TOKEN_KEY) || '').trim();
+    if (stored) return stored;
+  } catch {
+    // Safari private mode can block localStorage; cookie still works.
+  }
+  const fromCookie = readTokenCookie();
+  if (fromCookie) {
+    try {
+      localStorage.setItem(TOKEN_KEY, fromCookie);
+    } catch {
+      // Keep using the cookie when localStorage is unavailable.
+    }
+  }
+  return fromCookie;
+}
+
 export function saveToken(token: string) {
-  localStorage.setItem(TOKEN_KEY, token);
+  try {
+    localStorage.setItem(TOKEN_KEY, token);
+  } catch {
+    // Cookie remains the fallback store.
+  }
+  writeTokenCookie(token);
 }
 
 export function clearSessionStorage() {
@@ -41,6 +79,7 @@ export function clearSessionStorage() {
       localStorage.removeItem(key);
     }
   }
+  clearTokenCookie();
 }
 
 export function draftKey(token: string, week: string) {

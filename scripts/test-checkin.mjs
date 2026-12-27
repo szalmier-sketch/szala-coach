@@ -283,17 +283,24 @@ try {
     const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await mockApi(page, async (route) => json(route, samplePayload));
     await page.goto(`${BASE}/checkin/`, { waitUntil: 'networkidle' });
-    await page.evaluate(() => localStorage.clear());
+    await page.evaluate(() => {
+      localStorage.clear();
+      document.cookie = 'szala_checkin_token=; Path=/checkin; Max-Age=0; SameSite=Lax';
+    });
     await page.goto(`${BASE}/checkin/`, { waitUntil: 'networkidle' });
     assert(await page.locator('#view-gate').isVisible(), 'neutral card missing');
+    assert(await page.locator('#install-tip').isHidden(), 'install tip should stay hidden until the personal hub is open');
     await page.goto(`${BASE}/checkin/?t=test123`, { waitUntil: 'networkidle' });
     await page.waitForSelector('#view-hub:not([hidden])');
     assert((await page.evaluate(() => localStorage.getItem('szala_checkin_token'))) === 'test123', 'token not saved');
+    assert((await page.evaluate(() => document.cookie)).includes('szala_checkin_token=test123'), 'token cookie not saved');
     await page.goto(`${BASE}/checkin/`, { waitUntil: 'networkidle' });
     await page.waitForSelector('#view-hub:not([hidden])');
+    assert(page.url().includes('t=test123'), 'saved token was not restored into the URL');
     await page.click('#view-hub [data-logout]');
     await page.waitForSelector('#view-gate:not([hidden])');
     assert(!(await page.evaluate(() => localStorage.getItem('szala_checkin_token'))), 'logout did not clear token');
+    assert(!(await page.evaluate(() => document.cookie)).includes('szala_checkin_token=test123'), 'logout did not clear token cookie');
     await page.close();
   });
 
@@ -549,6 +556,100 @@ try {
     await context.setOffline(false);
     await page.waitForSelector('#offline-pill', { state: 'hidden' });
     await context.close();
+  });
+
+  await check('PWA manifest keeps the individual token for Home Screen launch', async () => {
+    const staticManifest = await (await fetch(`${BASE}/checkin/manifest.webmanifest`)).json();
+    assert(!staticManifest.start_url, `static start_url would drop ?t=: ${staticManifest.start_url}`);
+    assert(staticManifest.scope === '/checkin/', 'manifest scope changed');
+    assert(staticManifest.id === '/checkin/', 'manifest id missing');
+
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await mockApi(page, async (route) => json(route, samplePayload));
+    await page.goto(`${BASE}/checkin/?t=pwa-token`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-hub:not([hidden])');
+    assert(page.url().includes('t=pwa-token'), 'address bar lost the athlete token');
+    const manifestHref = await page.locator('link[rel="manifest"]').getAttribute('href');
+    assert(manifestHref?.includes('t=pwa-token'), `manifest href missing token: ${manifestHref}`);
+
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 8000 }).catch(() => {});
+    const liveManifest = await page.evaluate(async () => {
+      const href = document.querySelector('link[rel="manifest"]')?.getAttribute('href') || '/checkin/manifest.webmanifest';
+      const res = await fetch(href);
+      return res.json();
+    });
+    assert(
+      !liveManifest.start_url || String(liveManifest.start_url).includes('t=pwa-token'),
+      `Home Screen start_url dropped the token: ${liveManifest.start_url}`,
+    );
+    if (liveManifest.start_url) {
+      assert(String(liveManifest.start_url).includes('/checkin/?t=pwa-token'), `unexpected start_url ${liveManifest.start_url}`);
+    }
+    await page.close();
+  });
+
+  await check('saved token reloads the hub after Home Screen drops ?t=', async () => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await mockApi(page, async (route) => json(route, samplePayload));
+    await page.goto(`${BASE}/checkin/?t=reload-token`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-hub:not([hidden])');
+    await page.goto(`${BASE}/checkin/`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-hub:not([hidden])');
+    assert((await page.locator('#athlete-name').textContent()) === 'Ala Testowa', 'hub did not reopen from saved token');
+    assert(page.url().includes('t=reload-token'), 'reload without query did not restore token URL');
+    await context.close();
+  });
+
+  await check('iOS-style isolated storage can recover by pasting the personal link', async () => {
+    const safari = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const safariPage = await safari.newPage();
+    await mockApi(safariPage, async (route) => json(route, samplePayload));
+    await safariPage.goto(`${BASE}/checkin/?t=paste-token`, { waitUntil: 'networkidle' });
+    await safariPage.waitForSelector('#view-hub:not([hidden])');
+    await safari.close();
+
+    const homeScreen = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await homeScreen.newPage();
+    await mockApi(page, async (route) => json(route, samplePayload));
+    await page.goto(`${BASE}/checkin/`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-gate:not([hidden])');
+    assert(await page.locator('#gate-form').isVisible(), 'paste form missing on no-token screen');
+    await page.locator('#gate-link').fill('https://szala.coach/checkin/?t=paste-token');
+    await page.click('#gate-form button[type="submit"]');
+    await page.waitForSelector('#view-hub:not([hidden])');
+    assert((await page.locator('#athlete-name').textContent()) === 'Ala Testowa', 'pasted link did not open the athlete hub');
+    assert((await page.evaluate(() => localStorage.getItem('szala_checkin_token'))) === 'paste-token', 'pasted token not saved');
+    assert(page.url().includes('t=paste-token'), 'pasted token not written to the URL');
+
+    await page.click('#view-hub [data-logout]');
+    await page.waitForSelector('#view-gate:not([hidden])');
+    await page.locator('#gate-link').fill('bare-token');
+    await mockApi(page, async (route) => json(route, samplePayload));
+    await page.click('#gate-form button[type="submit"]');
+    await page.waitForSelector('#view-hub:not([hidden])');
+    assert((await page.evaluate(() => localStorage.getItem('szala_checkin_token'))) === 'bare-token', 'bare token paste failed');
+
+    await page.click('#view-hub [data-logout]');
+    await page.waitForSelector('#view-gate:not([hidden])');
+    await page.locator('#gate-link').fill('https://szala.coach/checkin/');
+    await page.click('#gate-form button[type="submit"]');
+    assert(await page.locator('#gate-error').isVisible(), 'invalid paste should show an error');
+    assert((await page.locator('#gate-error').textContent())?.includes('Wklej'), 'paste error copy missing');
+    await homeScreen.close();
+  });
+
+  await check('cookie fallback restores the athlete when localStorage is empty', async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await mockApi(page, async (route) => json(route, samplePayload));
+    await page.goto(`${BASE}/checkin/?t=cookie-token`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-hub:not([hidden])');
+    await page.evaluate(() => localStorage.removeItem('szala_checkin_token'));
+    await page.goto(`${BASE}/checkin/`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-hub:not([hidden])');
+    assert((await page.evaluate(() => localStorage.getItem('szala_checkin_token'))) === 'cookie-token', 'cookie token was not copied back to localStorage');
+    await page.close();
   });
 } finally {
   await browser.close();

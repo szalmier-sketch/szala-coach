@@ -19,11 +19,13 @@ Lokalnie albo na podglądzie:
 
 Tryb demo wypełnia zakładki przykładowymi danymi z ogólną etykietą „Jan Kowalski (Podgląd)”. Przełączanie tygodni działa bez sieci: bieżący i poprzednie tygodnie biorą dane z historii demo, a kolejne tygodnie otwierają pusty formularz. Zapis zostaje w przeglądarce i nic nie idzie do trenera.
 
-Bez parametru `?t=` strona najpierw sprawdza zapisany token w `localStorage` (`szala_checkin_token`). Jeśli go nie ma, pokazuje kartę z prośbą o indywidualny link od trenera. „Zmień link / wyloguj” czyści zapis.
+Bez parametru `?t=` strona najpierw sprawdza zapisany token w `localStorage` (`szala_checkin_token`) oraz w cookie o tej samej nazwie (cookie jest kopiowane przy dodaniu do ekranu głównego na iOS). Jeśli tokenu nie ma, pokazuje kartę z prośbą o indywidualny link od trenera i pole, w które można wkleić cały link albo sam token. „Zmień link / wyloguj” czyści zapis.
 
 ## Aplikacja na ekranie głównym
 
-Manifest PWA jest tylko pod `/checkin/manifest.webmanifest` i jest podlinkowany wyłącznie ze strony check-inu. `start_url` i `scope` to `/checkin/`.
+Manifest PWA jest tylko pod `/checkin/manifest.webmanifest` i jest podlinkowany wyłącznie ze strony check-inu. `scope` to `/checkin/`. Statyczny manifest nie ustawia `start_url`, żeby Safari i Chrome przy „Dodaj do ekranu początkowego” zachowały bieżący adres z `?t=`. Po wczytaniu tokenu strona dopisuje `?t=` do paska adresu i podlinkowuje manifest z tym parametrem; Service Worker może wtedy ustawić `start_url` na indywidualny link zawodnika.
+
+Na iPhonie aplikacja z ekranu głównego ma osobny `localStorage` niż Safari, dlatego samo zapisanie tokenu w przeglądarce nie wystarcza. Token zostaje w adresie startowym, w cookie oraz — gdy pierwsze uruchomienie i tak zgubi parametr — w polu na karcie bez tokenu.
 
 ## Endpoint API
 
