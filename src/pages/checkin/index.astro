@@ -55,10 +55,27 @@ import { DAY_KEYS, DAY_LABELS } from '../../lib/checkin';
       </header>
       <p class="offline-pill" id="offline-pill" hidden>Tryb offline · szkic zapisuje się na telefonie</p>
 
-      <p class="install-tip" id="install-tip" hidden>
-        <span>Zostaw ten link otwarty i dodaj stronę do ekranu głównego</span>
-        <button type="button" id="install-tip-dismiss" aria-label="Zamknij wskazówkę">×</button>
-      </p>
+      <aside class="install-tip" id="install-tip" hidden data-install-mode="hidden">
+        <div class="install-tip__head">
+          <div>
+            <p class="install-tip__kicker">Ekran główny</p>
+            <p class="install-tip__title">Dodaj check-in do telefonu</p>
+          </div>
+          <button type="button" id="install-tip-dismiss" aria-label="Zamknij wskazówkę">×</button>
+        </div>
+        <p class="install-tip__safari" id="install-safari-tip" hidden>
+          Najpierw otwórz ten link w <strong>Safari</strong> — w tej aplikacji nie da się dodać strony do ekranu początkowego.
+        </p>
+        <p class="install-tip__copy" id="install-tip-copy">Twój indywidualny link otworzy się jak aplikacja, bez szukania wiadomości od trenera.</p>
+        <p class="install-tip__fallback" id="install-android-fallback" hidden>
+          Otwórz menu <span aria-hidden="true">⋮</span> i wybierz <strong>Dodaj do ekranu głównego</strong>.
+        </p>
+        <div class="install-tip__actions">
+          <button class="button install-tip__primary" type="button" id="install-native-btn" hidden>Dodaj do ekranu</button>
+          <button class="button install-tip__primary" type="button" id="install-ios-btn" hidden>Jak dodać</button>
+          <button class="install-tip__later" type="button" id="install-tip-later">Nie teraz</button>
+        </div>
+      </aside>
 
       <section class="checkin-card" id="view-gate">
         <p class="checkin-kicker">SZALA.COACH</p>
@@ -410,6 +427,46 @@ import { DAY_KEYS, DAY_LABELS } from '../../lib/checkin';
       </section>
 
       <p class="checkin-foot">SZALA.COACH · tygodniowy check-in</p>
+    </div>
+    <div class="install-sheet" id="install-ios-sheet" hidden>
+      <div class="install-sheet__backdrop" data-install-sheet-close></div>
+      <div class="install-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="install-sheet-title">
+        <div class="install-sheet__head">
+          <h2 id="install-sheet-title">Do ekranu początkowego</h2>
+          <button type="button" id="install-sheet-close" aria-label="Zamknij instrukcję">×</button>
+        </div>
+        <ol class="install-steps">
+          <li>
+            <span class="install-steps__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 14V4"></path>
+                <path d="M8.5 7.5 12 4l3.5 3.5"></path>
+                <path d="M6 11v8a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1v-8"></path>
+              </svg>
+            </span>
+            <span>Kliknij <strong>Udostępnij</strong> (ikona kwadratu ze strzałką w górę na dole ekranu)</span>
+          </li>
+          <li>
+            <span class="install-steps__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="4" y="4" width="16" height="16" rx="3"></rect>
+                <path d="M12 8v8"></path>
+                <path d="M8 12h8"></path>
+              </svg>
+            </span>
+            <span>Wybierz <strong>Do ekranu początkowego</strong></span>
+          </li>
+          <li>
+            <span class="install-steps__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12.5 9.5 17 19 7.5"></path>
+              </svg>
+            </span>
+            <span>Kliknij <strong>Dodaj</strong></span>
+          </li>
+        </ol>
+        <button class="install-tip__later" type="button" id="install-sheet-later">Nie teraz</button>
+      </div>
     </div>
     <script>
       import { initCheckin } from '../../scripts/checkin';

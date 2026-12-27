@@ -43,6 +43,10 @@ import {
 } from '../lib/checkin';
 import { fuelPlan, TP_COMMENT_TEMPLATE, type FuelCondition, type FuelDuration, type FuelIntensity } from '../lib/fuel';
 import {
+  resolveInstallPromptMode,
+  type BeforeInstallPromptEvent,
+} from '../lib/checkin-install';
+import {
   clearDraft,
   clearSessionStorage,
   dismissInstallTip,
@@ -57,6 +61,14 @@ import {
 } from '../lib/checkin-storage';
 
 const DEMO_TOKEN = 'demo';
+
+let capturedInstallPrompt: BeforeInstallPromptEvent | null = null;
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    capturedInstallPrompt = event as BeforeInstallPromptEvent;
+  });
+}
 
 type View = 'gate' | 'loading' | 'unconfigured' | 'invalid' | 'error' | 'hub';
 
@@ -117,6 +129,8 @@ export function initCheckin() {
   let partners: PartnerOffer[] = [];
   let fromCache = false;
   let loadSeq = 0;
+  let deferredPrompt: BeforeInstallPromptEvent | null = capturedInstallPrompt;
+  let appInstalled = false;
   const seriesOn: Record<TrendSeries, boolean> = { feeling: true, legs: true, sleep: true };
 
   const feeling = input('feeling');
@@ -407,11 +421,50 @@ export function initCheckin() {
     submitBtn.disabled = loading;
   }
 
+  function closeInstallSheet() {
+    $('install-ios-sheet').hidden = true;
+  }
+
+  function hideInstallUi() {
+    $('install-tip').hidden = true;
+    $('install-tip').dataset.installMode = 'hidden';
+    closeInstallSheet();
+  }
+
   function maybeShowInstallTip() {
     const tip = $('install-tip');
-    const mobile = window.matchMedia('(max-width: 820px)').matches;
-    const hubVisible = !$('view-hub').hidden;
-    tip.hidden = !hubVisible || !mobile || isStandaloneDisplay() || installTipDismissed();
+    const mode = resolveInstallPromptMode({
+      hubVisible: !$('view-hub').hidden,
+      standalone: isStandaloneDisplay(),
+      dismissed: installTipDismissed(),
+      installed: appInstalled,
+      hasNativePrompt: Boolean(deferredPrompt),
+    });
+    tip.dataset.installMode = mode;
+    tip.hidden = mode === 'hidden';
+    if (mode === 'hidden') {
+      closeInstallSheet();
+      return;
+    }
+    const native = mode === 'native';
+    const ios = mode === 'ios' || mode === 'ios-inapp';
+    $('install-native-btn').hidden = !native;
+    $('install-ios-btn').hidden = !ios;
+    $('install-android-fallback').hidden = mode !== 'android-fallback';
+    $('install-safari-tip').hidden = mode !== 'ios-inapp';
+    $('install-tip-copy').hidden = mode === 'android-fallback';
+    if (native) {
+      $('install-tip-copy').textContent = 'Jednym kliknięciem dodasz swój indywidualny link do ekranu głównego.';
+    } else if (ios) {
+      $('install-tip-copy').textContent = 'Na iPhonie i iPadzie dodasz check-in w trzech krokach w Safari.';
+    } else {
+      $('install-tip-copy').textContent = 'Twój indywidualny link otworzy się jak aplikacja, bez szukania wiadomości od trenera.';
+    }
+  }
+
+  function dismissInstallUi() {
+    dismissInstallTip();
+    hideInstallUi();
   }
 
   async function loadWeek(options: { keepHub?: boolean } = {}) {
@@ -596,9 +649,55 @@ export function initCheckin() {
     submitBtn.textContent = 'Wyślij check-in';
   });
 
-  $('install-tip-dismiss').addEventListener('click', () => {
-    dismissInstallTip();
-    $('install-tip').hidden = true;
+  $('install-tip-dismiss').addEventListener('click', dismissInstallUi);
+  $('install-tip-later').addEventListener('click', dismissInstallUi);
+  $('install-sheet-later').addEventListener('click', dismissInstallUi);
+  $('install-sheet-close').addEventListener('click', closeInstallSheet);
+  document.querySelectorAll<HTMLElement>('[data-install-sheet-close]').forEach((el) => {
+    el.addEventListener('click', closeInstallSheet);
+  });
+  $('install-ios-btn').addEventListener('click', () => {
+    $('install-ios-sheet').hidden = false;
+    ($('install-sheet-close') as HTMLButtonElement).focus();
+  });
+  $('install-native-btn').addEventListener('click', async () => {
+    if (!deferredPrompt) {
+      maybeShowInstallTip();
+      return;
+    }
+    const promptEvent = deferredPrompt;
+    deferredPrompt = null;
+    capturedInstallPrompt = null;
+    try {
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
+      if (choice.outcome === 'accepted') {
+        appInstalled = true;
+        hideInstallUi();
+        return;
+      }
+    } catch {
+      // Fall through to the manual Android instruction if the native prompt fails.
+    }
+    maybeShowInstallTip();
+  });
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredPrompt = event as BeforeInstallPromptEvent;
+    capturedInstallPrompt = deferredPrompt;
+    maybeShowInstallTip();
+  });
+  window.addEventListener('appinstalled', () => {
+    appInstalled = true;
+    deferredPrompt = null;
+    capturedInstallPrompt = null;
+    hideInstallUi();
+  });
+  window.addEventListener('resize', () => {
+    maybeShowInstallTip();
+  });
+  window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !$('install-ios-sheet').hidden) closeInstallSheet();
   });
 
   document.querySelectorAll<HTMLButtonElement>('[data-logout]').forEach((btn) => {
@@ -616,7 +715,7 @@ export function initCheckin() {
       if (gateInput) gateInput.value = '';
       $('gate-error').hidden = true;
       setView('gate');
-      $('install-tip').hidden = true;
+      hideInstallUi();
     });
   });
 
@@ -739,7 +838,7 @@ export function initCheckin() {
   window.addEventListener('offline', syncOfflinePill);
   syncOfflinePill();
 
-  $('install-tip').hidden = true;
+  hideInstallUi();
 
   if (!demo && !token) {
     setView('gate');

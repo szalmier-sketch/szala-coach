@@ -152,6 +152,14 @@ try {
       assert(metrics.labels.join('|') === 'Check-in|Cele|Podsumowania|Wiedza', `tab labels ${metrics.labels}`);
       assert(!metrics.wrapped, 'tab labels wrapped');
       assert(metrics.visible, 'a tab is clipped');
+      const installVisible = await page.locator('#install-tip').isVisible();
+      if (viewport.width >= 1440) {
+        assert(!installVisible, 'desktop install prompt should stay hidden without beforeinstallprompt');
+      } else {
+        assert(installVisible, `install prompt missing at ${viewport.width}`);
+        const installBox = await page.locator('#install-tip').boundingBox();
+        assert(installBox && installBox.x >= 0 && installBox.x + installBox.width <= viewport.width + 1, `install prompt overflow at ${viewport.width}`);
+      }
       const weekSwitch = await page.evaluate(() => {
         const range = document.querySelector('#week-range');
         const prev = document.querySelector('#week-prev');
@@ -650,6 +658,173 @@ try {
     await page.waitForSelector('#view-hub:not([hidden])');
     assert((await page.evaluate(() => localStorage.getItem('szala_checkin_token'))) === 'cookie-token', 'cookie token was not copied back to localStorage');
     await page.close();
+  });
+
+  const IPHONE_UA =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1';
+  const INSTAGRAM_UA =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 312.0.0.0.0';
+  const ANDROID_UA =
+    'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.6099.144 Mobile Safari/537.36';
+
+  async function fireBeforeInstallPrompt(page, outcome = 'accepted') {
+    await page.evaluate((nextOutcome) => {
+      const event = new Event('beforeinstallprompt');
+      Object.defineProperty(event, 'prompt', {
+        value: async () => {
+          window.__installPromptCalls = (window.__installPromptCalls || 0) + 1;
+        },
+      });
+      Object.defineProperty(event, 'userChoice', {
+        value: Promise.resolve({ outcome: nextOutcome, platform: 'web' }),
+      });
+      window.dispatchEvent(event);
+    }, outcome);
+  }
+
+  await check('Android beforeinstallprompt shows a 1-click Dodaj do ekranu button', async () => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      userAgent: ANDROID_UA,
+      isMobile: true,
+      hasTouch: true,
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(String(err)));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+    await page.goto(`${BASE}/checkin/?demo=1`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-hub:not([hidden])');
+    await page.waitForSelector('#install-tip:not([hidden])');
+    assert((await page.locator('#install-tip').getAttribute('data-install-mode')) === 'android-fallback', 'Android fallback missing before native prompt');
+    assert(await page.locator('#install-android-fallback').isVisible(), 'Android menu instruction missing');
+    await fireBeforeInstallPrompt(page);
+    await page.waitForSelector('#install-native-btn:not([hidden])');
+    assert((await page.locator('#install-tip').getAttribute('data-install-mode')) === 'native', 'native install mode missing');
+    assert((await page.locator('#install-native-btn').textContent()) === 'Dodaj do ekranu', 'native install button copy mismatch');
+    assert(await page.locator('#install-android-fallback').isHidden(), 'fallback stayed visible with native prompt');
+    assert(await page.locator('#install-ios-btn').isHidden(), 'iOS button should stay hidden on Android');
+    await page.click('#install-native-btn');
+    await page.waitForFunction(() => window.__installPromptCalls === 1);
+    await page.waitForSelector('#install-tip', { state: 'hidden' });
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+    assert(!overflow, 'horizontal overflow after Android install prompt');
+    assert(errors.length === 0, `console/page errors: ${errors.join(' | ')}`);
+    await context.close();
+  });
+
+  await check('iOS Safari opens the 3-step Home Screen sheet', async () => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      userAgent: IPHONE_UA,
+      isMobile: true,
+      hasTouch: true,
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(String(err)));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+    await page.goto(`${BASE}/checkin/?demo=1`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-hub:not([hidden])');
+    await page.waitForSelector('#install-tip:not([hidden])');
+    assert((await page.locator('#install-tip').getAttribute('data-install-mode')) === 'ios', 'iOS install mode missing');
+    assert(await page.locator('#install-ios-btn').isVisible(), 'Jak dodać button missing');
+    assert(await page.locator('#install-safari-tip').isHidden(), 'Safari tip should stay hidden in Safari');
+    assert(await page.locator('#install-native-btn').isHidden(), 'native button should stay hidden on iOS');
+    await page.click('#install-ios-btn');
+    await page.waitForSelector('#install-ios-sheet:not([hidden])');
+    const sheet = await page.locator('#install-ios-sheet').textContent();
+    assert(sheet?.includes('Udostępnij'), 'share step missing');
+    assert(sheet?.includes('Do ekranu początkowego'), 'home screen step missing');
+    assert(sheet?.includes('Dodaj'), 'add step missing');
+    assert((await page.locator('.install-steps svg').count()) === 3, 'expected 3 instruction icons');
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+    assert(!overflow, 'horizontal overflow with iOS install sheet');
+    await page.click('#install-sheet-close');
+    await page.waitForSelector('#install-ios-sheet', { state: 'hidden' });
+    assert(await page.locator('#install-tip').isVisible(), 'closing the sheet should keep the install card');
+    assert(errors.length === 0, `console/page errors: ${errors.join(' | ')}`);
+    await context.close();
+  });
+
+  await check('iOS in-app browser asks to open the link in Safari', async () => {
+    const context = await browser.newContext({
+      viewport: { width: 360, height: 800 },
+      userAgent: INSTAGRAM_UA,
+      isMobile: true,
+      hasTouch: true,
+    });
+    const page = await context.newPage();
+    await page.goto(`${BASE}/checkin/?demo=1`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-hub:not([hidden])');
+    await page.waitForSelector('#install-tip:not([hidden])');
+    assert((await page.locator('#install-tip').getAttribute('data-install-mode')) === 'ios-inapp', 'in-app iOS mode missing');
+    assert(await page.locator('#install-safari-tip').isVisible(), 'Safari tip missing in Instagram browser');
+    assert((await page.locator('#install-safari-tip').textContent())?.includes('Safari'), 'Safari tip copy missing');
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+    assert(!overflow, 'horizontal overflow with in-app Safari tip');
+    await context.close();
+  });
+
+  await check('install prompt dismissal persists and stays hidden in standalone', async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto(`${BASE}/checkin/?demo=1`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => localStorage.removeItem('szala_checkin_install_dismissed'));
+    await page.goto(`${BASE}/checkin/?demo=1`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#install-tip:not([hidden])');
+    await page.click('#install-tip-later');
+    await page.waitForSelector('#install-tip', { state: 'hidden' });
+    assert((await page.evaluate(() => localStorage.getItem('szala_checkin_install_dismissed'))) === '1', 'dismissal was not saved');
+    await page.reload({ waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-hub:not([hidden])');
+    assert(await page.locator('#install-tip').isHidden(), 'dismissed install prompt came back after reload');
+    await page.close();
+
+    const standalone = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const standalonePage = await standalone.newPage();
+    await standalonePage.addInitScript(() => {
+      const original = window.matchMedia.bind(window);
+      window.matchMedia = (query) => {
+        if (String(query).includes('display-mode: standalone')) {
+          return {
+            matches: true,
+            media: query,
+            onchange: null,
+            addListener() {},
+            removeListener() {},
+            addEventListener() {},
+            removeEventListener() {},
+            dispatchEvent() {
+              return false;
+            },
+          };
+        }
+        return original(query);
+      };
+    });
+    await standalonePage.goto(`${BASE}/checkin/?demo=1`, { waitUntil: 'networkidle' });
+    await standalonePage.waitForSelector('#view-hub:not([hidden])');
+    assert(await standalonePage.locator('#install-tip').isHidden(), 'install prompt should hide in standalone mode');
+    await standalone.close();
+  });
+
+  await check('appinstalled hides the install prompt', async () => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      userAgent: ANDROID_UA,
+      isMobile: true,
+      hasTouch: true,
+    });
+    const page = await context.newPage();
+    await page.goto(`${BASE}/checkin/?demo=1`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#install-tip:not([hidden])');
+    await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')));
+    await page.waitForSelector('#install-tip', { state: 'hidden' });
+    await context.close();
   });
 } finally {
   await browser.close();

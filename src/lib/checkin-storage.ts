@@ -121,7 +121,11 @@ export function installTipDismissed(): boolean {
 }
 
 export function dismissInstallTip() {
-  localStorage.setItem(INSTALL_TIP_KEY, '1');
+  try {
+    localStorage.setItem(INSTALL_TIP_KEY, '1');
+  } catch {
+    // Private mode can block localStorage; the tip still hides for this visit.
+  }
 }
 
 export function isStandaloneDisplay(): boolean {
