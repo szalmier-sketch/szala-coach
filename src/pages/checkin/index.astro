@@ -89,10 +89,13 @@ import { DAY_KEYS, DAY_LABELS } from '../../lib/checkin';
 
         <div id="tab-checkin">
           <div class="checkin-week">
-            <p class="checkin-week__range" id="week-range"></p>
-            <div class="checkin-pills" role="group" aria-label="Wybór tygodnia">
-              <button class="checkin-pill is-active" type="button" data-group="week" data-value="upcoming" aria-pressed="true">Nadchodzący tydzień</button>
-              <button class="checkin-pill" type="button" data-group="week" data-value="current" aria-pressed="false">Bieżący tydzień</button>
+            <div class="week-switch" role="group" aria-label="Wybór tygodnia">
+              <button class="week-switch__btn" type="button" id="week-prev" aria-label="Poprzedni tydzień">←</button>
+              <p class="checkin-week__range" id="week-range"></p>
+              <button class="week-switch__btn" type="button" id="week-next" aria-label="Następny tydzień">→</button>
+            </div>
+            <div class="week-home-slot">
+              <button class="week-home" type="button" id="week-home" hidden>Ten tydzień</button>
             </div>
           </div>
 

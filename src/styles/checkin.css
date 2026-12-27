@@ -9,8 +9,14 @@
 .checkin-lead{margin:0;color:#3d443d;font-size:16px;line-height:1.45}
 .checkin-hello{font-size:28px}
 .checkin-name{margin:0 0 14px;font:700 13px var(--body);letter-spacing:.06em;text-transform:uppercase;color:#5b625b}
-.checkin-week{display:grid;gap:10px;margin:0 0 18px}
-.checkin-week__range{margin:0;font:600 22px/1.1 var(--display);letter-spacing:-.02em;text-transform:uppercase}
+.checkin-week{display:grid;gap:8px;margin:0 0 18px}
+.week-switch{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px}
+.week-switch__btn{appearance:none;border:1px solid var(--ink);background:transparent;color:var(--ink);width:44px;height:44px;padding:0;font:700 20px/1 var(--body);cursor:pointer}
+.week-switch__btn:disabled{opacity:.35;cursor:default}
+.checkin-week__range{margin:0;font:600 22px/1.1 var(--display);letter-spacing:-.02em;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:clip}
+.week-home-slot{display:flex;justify-content:center;min-height:36px}
+.week-home{appearance:none;border:1px solid var(--ink);background:var(--signal);color:var(--ink);min-height:36px;padding:6px 12px;font:700 11px/1.2 var(--body);letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
+.checkin-form.is-loading{opacity:.55;pointer-events:none}
 .checkin-pills,.checkin-seg{display:flex;flex-wrap:wrap;gap:8px}
 .checkin-pill,.checkin-seg button,.day-row,.hub-tab{appearance:none;border:1px solid var(--ink);background:transparent;color:var(--ink);min-height:44px;padding:8px 12px;font:700 12px/1.2 var(--body);letter-spacing:.04em;text-transform:uppercase;cursor:pointer}
 .checkin-pill.is-active,.checkin-seg button.is-active,.hub-tab.is-active{background:var(--ink);color:var(--paper)}

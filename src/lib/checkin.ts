@@ -339,6 +339,47 @@ export function formatWeekRange(monday: string): string {
   return `${formatDayShort(monday)} – ${formatDayShort(addDays(monday, 6))}`;
 }
 
+function monthShortPl(ymd: string): string {
+  const { y, m, d } = parseYmd(ymd);
+  return new Intl.DateTimeFormat('pl-PL', {
+    month: 'short',
+    timeZone: 'UTC',
+  })
+    .format(new Date(Date.UTC(y, m - 1, d, 12)))
+    .replace('.', '');
+}
+
+/** Compact Monday–Sunday label for the week switcher, e.g. `22–28 gru`. */
+export function formatWeekRangeCompact(monday: string): string {
+  const sunday = addDays(monday, 6);
+  const start = parseYmd(monday);
+  const end = parseYmd(sunday);
+  if (start.m === end.m && start.y === end.y) {
+    return `${start.d}–${end.d} ${monthShortPl(monday)}`;
+  }
+  return `${start.d} ${monthShortPl(monday)} – ${end.d} ${monthShortPl(sunday)}`;
+}
+
+export const WEEK_NAV_BACK = 12;
+export const WEEK_NAV_FORWARD = 2;
+
+export function weekNavBounds(now = new Date()): { min: string; max: string; current: string } {
+  const current = currentWeekMonday(now);
+  return {
+    current,
+    min: addDays(current, -7 * WEEK_NAV_BACK),
+    max: addDays(current, 7 * WEEK_NAV_FORWARD),
+  };
+}
+
+export function clampWeekMonday(week: string, now = new Date()): string {
+  const monday = mondayOf(week);
+  const { min, max } = weekNavBounds(now);
+  if (monday < min) return min;
+  if (monday > max) return max;
+  return monday;
+}
+
 export function localYmd(date = new Date()): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -630,32 +671,71 @@ function demoHistory(currentMonday: string): HistoryEntry[] {
   }));
 }
 
+function demoAvailability(mode: string, week: string, currentMonday: string): Availability {
+  if (week === addDays(currentMonday, -7)) {
+    return {
+      mon: 'flex',
+      tue: 'flex',
+      wed: 'limited',
+      thu: 'flex',
+      fri: 'flex',
+      sat: 'trip',
+      sun: 'off',
+    };
+  }
+  if (mode === 'all_trip') return defaultAvailability('trip');
+  return defaultAvailability('flex');
+}
+
+function historyToFields(entry: HistoryEntry, currentMonday: string): Partial<CheckinFields> {
+  const availability = demoAvailability(entry.availability_mode, entry.week, currentMonday);
+  return {
+    feeling: entry.feeling || 7,
+    legs: entry.legs || 7,
+    sleep_tp_status: entry.sleep_tp_status,
+    sleep_quality: entry.sleep_quality || 7,
+    sleep_note: entry.sleep_note,
+    availability_mode: entry.availability_mode === 'custom' ? 'custom' : entry.availability_mode === 'all_trip' ? 'all_trip' : 'all_flex',
+    availability,
+    availability_note: '',
+    health_status: entry.health_status,
+    health_note: entry.health_note,
+    coach_note: entry.coach_note,
+  };
+}
+
+/** Demo form values for a Monday week. Future weeks stay empty so planning starts fresh. */
+export function demoFieldsForWeek(week: string, currentMonday = currentWeekMonday()): Partial<CheckinFields> | null {
+  if (week > currentMonday) return null;
+  if (week === currentMonday) {
+    return {
+      feeling: 7,
+      legs: 8,
+      sleep_tp_status: 'matches',
+      sleep_quality: 7,
+      sleep_note: '',
+      availability_mode: 'all_flex',
+      availability: defaultAvailability('flex'),
+      availability_note: '',
+      health_status: 'ok',
+      health_note: '',
+      coach_note: 'Bieżący tydzień: spokojny weekend i basen.',
+    };
+  }
+  const entry = demoHistory(currentMonday).find((item) => item.week === week);
+  return entry ? historyToFields(entry, currentMonday) : null;
+}
+
 /** Local preview payload. Uses a generic placeholder name only — never a real athlete. */
 export function demoCheckin(week: string, existing: Partial<CheckinFields> | null): CheckinGetOk {
   const today = warsawYmd();
+  const currentMonday = currentWeekMonday();
   return {
     ok: true,
     athlete: { name: 'Jan Kowalski (Podgląd)', firstName: 'Jan' },
     week,
     existing,
-    previous: {
-      feeling: 6,
-      legs: 6,
-      sleep_tp_status: 'matches',
-      sleep_quality: 7,
-      availability_mode: 'custom',
-      availability: {
-        mon: 'flex',
-        tue: 'flex',
-        wed: 'limited',
-        thu: 'flex',
-        fri: 'flex',
-        sat: 'trip',
-        sun: 'off',
-      },
-      availability_note: '',
-      health_status: 'ok',
-    },
+    previous: demoFieldsForWeek(addDays(week, -7), currentMonday),
     goals: {
       raceA: {
         name: 'IRONMAN 70.3',

@@ -10,12 +10,16 @@ import {
   availabilityModeLabel,
   availabilitySummary,
   defaultAvailability,
+  clampWeekMonday,
+  currentWeekMonday,
   defaultFields,
   demoCheckin,
+  demoFieldsForWeek,
   fetchCheckin,
   formatAxisDate,
   formatDatePl,
   formatWeekRange,
+  formatWeekRangeCompact,
   historyAverages,
   mergeFields,
   nextDayStatus,
@@ -23,7 +27,7 @@ import {
   raceCountdown,
   saveCheckin,
   upsertHistory,
-  weekMonday,
+  weekNavBounds,
   type AvailabilityMode,
   type CheckinFields,
   type CheckinGetOk,
@@ -35,7 +39,6 @@ import {
   type PartnerOffer,
   type SleepTpStatus,
   type TrendSeries,
-  type WeekChoice,
 } from '../lib/checkin';
 import { fuelPlan, TP_COMMENT_TEMPLATE, type FuelCondition, type FuelDuration, type FuelIntensity } from '../lib/fuel';
 import {
@@ -102,8 +105,7 @@ export function initCheckin() {
   let token = demo ? DEMO_TOKEN : urlToken || readSavedToken();
   if (!demo && urlToken) saveToken(urlToken);
 
-  let weekChoice: WeekChoice = 'upcoming';
-  let week = weekMonday(weekChoice);
+  let week = currentWeekMonday();
   let fields = defaultFields();
   let previous: Partial<CheckinFields> | null = null;
   let daysOpen = false;
@@ -113,6 +115,7 @@ export function initCheckin() {
   let history: HistoryEntry[] = [];
   let partners: PartnerOffer[] = [];
   let fromCache = false;
+  let loadSeq = 0;
   const seriesOn: Record<TrendSeries, boolean> = { feeling: true, legs: true, sleep: true };
 
   const feeling = input('feeling');
@@ -366,9 +369,8 @@ export function initCheckin() {
     fromCache = cached;
     $('athlete-name').textContent = data.athlete.name || athleteFirstName;
     $('athlete-hello').textContent = `Cześć, ${athleteFirstName}`;
-    week = data.week || week;
-    $('week-range').textContent = formatWeekRange(week);
-    setPressed('week', weekChoice);
+    week = clampWeekMonday(week);
+    renderWeekChrome();
     const draft = token ? readDraft(token, week) : null;
     fillForm(draft ? mergeFields(draft) : mergeFields(data.existing));
     $('form-error').hidden = true;
@@ -376,6 +378,8 @@ export function initCheckin() {
     $('cache-note').hidden = !fromCache;
     $('offline-banner').hidden = true;
     $('checkin-form').hidden = false;
+    $('checkin-form').classList.remove('is-loading');
+    $('checkin-form').removeAttribute('aria-busy');
     $('view-saved').hidden = true;
     submitBtn.disabled = false;
     submitBtn.textContent = 'Wyślij check-in';
@@ -384,21 +388,42 @@ export function initCheckin() {
     maybeShowInstallTip();
   }
 
+  function renderWeekChrome() {
+    const bounds = weekNavBounds();
+    $('week-range').textContent = formatWeekRangeCompact(week);
+    $('week-range').setAttribute('data-week', week);
+    const prev = $('week-prev') as HTMLButtonElement;
+    const next = $('week-next') as HTMLButtonElement;
+    prev.disabled = week <= bounds.min;
+    next.disabled = week >= bounds.max;
+    $('week-home').hidden = week === bounds.current;
+  }
+
+  function setFormLoading(loading: boolean) {
+    form.classList.toggle('is-loading', loading);
+    if (loading) form.setAttribute('aria-busy', 'true');
+    else form.removeAttribute('aria-busy');
+    submitBtn.disabled = loading;
+  }
+
   function maybeShowInstallTip() {
     const tip = $('install-tip');
     const mobile = window.matchMedia('(max-width: 820px)').matches;
     tip.hidden = !mobile || isStandaloneDisplay() || installTipDismissed();
   }
 
-  async function loadWeek() {
-    week = weekMonday(weekChoice);
-    $('week-range').textContent = formatWeekRange(week);
-    setPressed('week', weekChoice);
+  async function loadWeek(options: { keepHub?: boolean } = {}) {
+    week = clampWeekMonday(week);
+    renderWeekChrome();
+    const seq = ++loadSeq;
+    const hubVisible = !$('view-hub').hidden;
 
     if (demo) {
-      const payload = demoCheckin(week, readDraft(DEMO_TOKEN, week));
+      const existing = demoFieldsForWeek(week);
+      const payload = demoCheckin(week, existing);
       const storedHistory = history.length ? history : payload.history;
-      showHub({ ...payload, history: storedHistory, existing: readDraft(DEMO_TOKEN, week) });
+      if (seq !== loadSeq) return;
+      showHub({ ...payload, history: storedHistory, existing });
       return;
     }
 
@@ -407,25 +432,55 @@ export function initCheckin() {
       return;
     }
 
-    setView('loading');
+    if (options.keepHub && hubVisible) setFormLoading(true);
+    else setView('loading');
+
     try {
       const data = await fetchCheckin(apiUrl, token, week);
+      if (seq !== loadSeq) return;
       if (!data.ok) {
+        setFormLoading(false);
         setView(data.error === 'invalid_token' ? 'invalid' : 'error');
         return;
       }
       writeCache(token, week, data);
-      showHub(data, false);
+      showHub({ ...data, week }, false);
     } catch {
+      if (seq !== loadSeq) return;
       const cached = readCache(token, week);
       if (cached) {
         showHub({ ...cached, week }, true);
         $('offline-banner').hidden = false;
         return;
       }
+      if (options.keepHub && hubVisible) {
+        showHub(
+          {
+            ok: true,
+            athlete: { name: athleteFirstName, firstName: athleteFirstName },
+            week,
+            existing: null,
+            previous: null,
+            goals,
+            history,
+            partners,
+          },
+          true,
+        );
+        $('offline-banner').hidden = false;
+        return;
+      }
       $('error-copy').textContent = 'Nie udało się wczytać check-inu. Sprawdź połączenie i spróbuj ponownie.';
       setView('error');
     }
+  }
+
+  function goToWeek(nextWeek: string) {
+    const target = clampWeekMonday(nextWeek);
+    if (target === week) return;
+    persistDraft();
+    week = target;
+    void loadWeek({ keepHub: true });
   }
 
   function bindDraft(el: HTMLElement) {
@@ -475,15 +530,9 @@ export function initCheckin() {
     btn.addEventListener('click', () => applyMode(btn.dataset.value as AvailabilityMode));
   });
 
-  document.querySelectorAll<HTMLButtonElement>('[data-group="week"]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const next = btn.dataset.value as WeekChoice;
-      if (next === weekChoice) return;
-      persistDraft();
-      weekChoice = next;
-      void loadWeek();
-    });
-  });
+  $('week-prev').addEventListener('click', () => goToWeek(addDays(week, -7)));
+  $('week-next').addEventListener('click', () => goToWeek(addDays(week, 7)));
+  $('week-home').addEventListener('click', () => goToWeek(currentWeekMonday()));
 
   document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => setTab(btn.dataset.tab as HubTab));

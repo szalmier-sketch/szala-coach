@@ -152,6 +152,27 @@ try {
       assert(metrics.labels.join('|') === 'Check-in|Cele|Podsumowania|Wiedza', `tab labels ${metrics.labels}`);
       assert(!metrics.wrapped, 'tab labels wrapped');
       assert(metrics.visible, 'a tab is clipped');
+      const weekSwitch = await page.evaluate(() => {
+        const range = document.querySelector('#week-range');
+        const prev = document.querySelector('#week-prev');
+        const next = document.querySelector('#week-next');
+        const nodes = [range, prev, next].filter(Boolean);
+        return {
+          overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+          wrapped: Boolean(range && (range.scrollWidth > range.clientWidth + 1 || getComputedStyle(range).whiteSpace !== 'nowrap')),
+          clipped: nodes.some((node) => {
+            const box = node.getBoundingClientRect();
+            return box.width <= 0 || box.height <= 0 || box.right > window.innerWidth + 1 || box.left < -1;
+          }),
+          prevLabel: prev?.getAttribute('aria-label'),
+          nextLabel: next?.getAttribute('aria-label'),
+        };
+      });
+      assert(!weekSwitch.overflow, `week switch overflow at ${viewport.width}`);
+      assert(!weekSwitch.wrapped, `week range wrapped at ${viewport.width}`);
+      assert(!weekSwitch.clipped, `week switch clipped at ${viewport.width}`);
+      assert(weekSwitch.prevLabel === 'Poprzedni tydzień', 'previous week aria-label missing');
+      assert(weekSwitch.nextLabel === 'Następny tydzień', 'next week aria-label missing');
       for (const tab of ['goals', 'summary', 'knowledge', 'checkin']) {
         await page.click(`[data-tab="${tab}"]`);
         const stillOverflow = await page.evaluate(
@@ -395,6 +416,123 @@ try {
     const side = await page.locator('#goal-side').textContent();
     assert(side?.includes('jutro'), 'tomorrow pill missing');
     assert(side?.includes('zrealizowany'), 'past race pill missing');
+    await page.close();
+  });
+
+  function warsawMonday(offsetWeeks = 0) {
+    const ymd = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Warsaw',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+    const [year, month, day] = ymd.split('-').map(Number);
+    const utcDay = new Date(Date.UTC(year, month - 1, day, 12)).getUTCDay();
+    const mondayOffset = utcDay === 0 ? -6 : 1 - utcDay;
+    const monday = new Date(Date.UTC(year, month - 1, day + mondayOffset + offsetWeeks * 7, 12));
+    return monday.toISOString().slice(0, 10);
+  }
+
+  await check('demo week switch loads previous week and returns with Ten tydzień', async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(String(err)));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+    await page.goto(`${BASE}/checkin/?demo=1`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(`${BASE}/checkin/?demo=1`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-hub:not([hidden])');
+    const current = warsawMonday(0);
+    const previous = warsawMonday(-1);
+    assert((await page.locator('#week-range').getAttribute('data-week')) === current, 'demo did not start on current week');
+    assert(await page.locator('#week-home').isHidden(), 'Ten tydzień should stay hidden on the current week');
+    assert((await page.locator('#feeling').inputValue()) === '7', 'current demo week feeling missing');
+    await page.locator('#coach_note').fill('Szkic bieżącego tygodnia');
+    await page.click('#week-prev');
+    await page.waitForFunction((week) => document.querySelector('#week-range')?.getAttribute('data-week') === week, previous);
+    assert(await page.locator('#week-home').isVisible(), 'Ten tydzień missing after previous week');
+    assert((await page.locator('#feeling').inputValue()) === '8', 'previous demo week feeling missing');
+    assert((await page.locator('#coach_note').inputValue()) !== 'Szkic bieżącego tygodnia', 'previous week reused the current draft');
+    await page.click('#week-home');
+    await page.waitForFunction((week) => document.querySelector('#week-range')?.getAttribute('data-week') === week, current);
+    assert(await page.locator('#week-home').isHidden(), 'Ten tydzień stayed visible on the current week');
+    assert((await page.locator('#coach_note').inputValue()) === 'Szkic bieżącego tygodnia', 'current week draft was lost');
+    await page.click('#week-next');
+    const next = warsawMonday(1);
+    await page.waitForFunction((week) => document.querySelector('#week-range')?.getAttribute('data-week') === week, next);
+    assert((await page.locator('#feeling').inputValue()) === '7', 'next demo week should open a fresh form');
+    assert((await page.locator('#coach_note').inputValue()) === '', 'next demo week should start empty');
+    assert(errors.length === 0, `console/page errors: ${errors.join(' | ')}`);
+    await page.close();
+  });
+
+  await check('mocked week switch requests week and posts the selected Monday', async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    const errors = [];
+    page.on('pageerror', (err) => errors.push(String(err)));
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') errors.push(msg.text());
+    });
+    const seenWeeks = [];
+    let postedWeek = '';
+    await mockApi(page, async (route) => {
+      const request = route.request();
+      if (request.method() === 'GET') {
+        const week = new URL(request.url()).searchParams.get('week') || '';
+        seenWeeks.push(week);
+        const feeling = week === warsawMonday(-1) ? 4 : week === warsawMonday(1) ? 9 : 6;
+        return json(route, {
+          ...samplePayload,
+          week,
+          existing: { ...samplePayload.existing, feeling },
+        });
+      }
+      const body = JSON.parse(request.postData() || '{}');
+      postedWeek = body.week || '';
+      return json(route, { ok: true, saved: true, week: postedWeek, updatedAt: '2026-12-26T12:00:00.000Z' });
+    });
+    await page.goto(`${BASE}/checkin/?t=week-token`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-hub:not([hidden])');
+    const current = warsawMonday(0);
+    const previous = warsawMonday(-1);
+    const next = warsawMonday(1);
+    assert(seenWeeks.includes(current), `initial GET missing week=${current}: ${seenWeeks.join(',')}`);
+    await page.click('#week-prev');
+    await page.waitForFunction(
+      (week) =>
+        document.querySelector('#week-range')?.getAttribute('data-week') === week &&
+        !document.querySelector('#checkin-form')?.classList.contains('is-loading'),
+      previous,
+    );
+    assert(seenWeeks.includes(previous), `previous GET missing week=${previous}: ${seenWeeks.join(',')}`);
+    assert((await page.locator('#feeling').inputValue()) === '4', 'previous week existing data not loaded');
+    assert(await page.locator('#week-home').isVisible(), 'Ten tydzień missing on mocked previous week');
+    await page.click('#week-home');
+    await page.waitForFunction(
+      (week) =>
+        document.querySelector('#week-range')?.getAttribute('data-week') === week &&
+        !document.querySelector('#checkin-form')?.classList.contains('is-loading'),
+      current,
+    );
+    assert((await page.locator('#feeling').inputValue()) === '6', 'Ten tydzień did not restore current week data');
+    await page.click('#week-next');
+    await page.waitForFunction(
+      (week) =>
+        document.querySelector('#week-range')?.getAttribute('data-week') === week &&
+        !document.querySelector('#checkin-form')?.classList.contains('is-loading'),
+      next,
+    );
+    assert(seenWeeks.includes(next), `next GET missing week=${next}: ${seenWeeks.join(',')}`);
+    assert((await page.locator('#feeling').inputValue()) === '9', 'next week existing data not loaded');
+    await page.locator('#coach_note').fill('Plan na kolejny tydzień');
+    await page.click('#submit-btn');
+    await page.waitForSelector('#view-saved:not([hidden])');
+    assert(postedWeek === next, `POST week ${postedWeek} !== ${next}`);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+    assert(!overflow, 'horizontal overflow after week switch');
+    assert(errors.length === 0, `console/page errors: ${errors.join(' | ')}`);
     await page.close();
   });
 
