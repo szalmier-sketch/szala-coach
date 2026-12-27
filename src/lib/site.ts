@@ -43,5 +43,6 @@ const copy = {
 } as const;
 export const t = (locale: Locale) => copy[locale];
 /** Odpowiedniki podstron [PL, EN] dla przełącznika języka. */
-export const pagePairs: ReadonlyArray<readonly [string, string]> = [['/pl/', '/en/'], ['/pl/o-mnie/', '/en/about/'], ['/pl/wspolpraca/', '/en/coaching/'], ['/pl/testy-mleczanowe/', '/en/lactate-testing/'], ['/pl/historie/', '/en/stories/'], ['/pl/kontakt/', '/en/contact/']];
+export const pagePairs: ReadonlyArray<readonly [string, string]> = [['/pl/', '/en/'], ['/pl/o-mnie/', '/en/about/'], ['/pl/wspolpraca/', '/en/coaching/'], ['/pl/testy-mleczanowe/', '/en/lactate-testing/'], ['/pl/historie/', '/en/stories/'], ['/pl/kontakt/', '/en/contact/'], ['/pl/kalkulator-paliwa/', '/en/']];
+export const fuelCalculatorLink = ['Kalkulator paliwa', '/pl/kalkulator-paliwa/'] as const;
 export const alternate = (locale: Locale, path = '') => `/${locale === 'pl' ? 'en' : 'pl'}${path}`;

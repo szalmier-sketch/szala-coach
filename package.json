@@ -8,6 +8,7 @@
     "build": "astro check && astro build",
     "preview": "astro preview",
     "check": "astro check",
+    "test:fuel": "node scripts/test-fuel-calculator.mjs",
     "test:checkin": "node scripts/test-checkin.mjs"
   },
   "dependencies": {
