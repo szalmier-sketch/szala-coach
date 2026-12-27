@@ -21,6 +21,31 @@ import { DAY_KEYS, DAY_LABELS } from '../../lib/checkin';
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="canonical" href="https://szala.coach/checkin/" />
+    <script is:inline>
+      (function () {
+        try {
+          var params = new URLSearchParams(location.search);
+          if (params.get('demo') === '1') return;
+          var token = (params.get('t') || '').trim();
+          if (!token) {
+            try { token = (localStorage.getItem('szala_checkin_token') || '').trim(); } catch (e) {}
+          }
+          if (!token) {
+            var match = document.cookie.match(/(?:^|; )szala_checkin_token=([^;]*)/);
+            if (match) token = decodeURIComponent(match[1]).trim();
+          }
+          if (!token) return;
+          try { localStorage.setItem('szala_checkin_token', token); } catch (e) {}
+          document.cookie = 'szala_checkin_token=' + encodeURIComponent(token) + '; Path=/checkin; Max-Age=31536000; SameSite=Lax' + (location.protocol === 'https:' ? '; Secure' : '');
+          if (params.get('t') !== token) {
+            params.set('t', token);
+            history.replaceState({}, '', location.pathname + '?' + params.toString() + location.hash);
+          }
+          var link = document.querySelector('link[rel="manifest"]');
+          if (link) link.setAttribute('href', '/checkin/manifest.webmanifest?t=' + encodeURIComponent(token));
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body class="checkin-body" data-checkin-api={checkinApiUrl}>
     <div class="checkin-shell">
@@ -31,14 +56,20 @@ import { DAY_KEYS, DAY_LABELS } from '../../lib/checkin';
       <p class="offline-pill" id="offline-pill" hidden>Tryb offline · szkic zapisuje się na telefonie</p>
 
       <p class="install-tip" id="install-tip" hidden>
-        <span>Dodaj do ekranu głównego, żeby otwierać jak apkę</span>
+        <span>Zostaw ten link otwarty i dodaj stronę do ekranu głównego</span>
         <button type="button" id="install-tip-dismiss" aria-label="Zamknij wskazówkę">×</button>
       </p>
 
       <section class="checkin-card" id="view-gate">
         <p class="checkin-kicker">SZALA.COACH</p>
         <h1>Check-in</h1>
-        <p class="checkin-lead">Tygodniowy check-in zawodników — otwórz swój indywidualny link od trenera.</p>
+        <p class="checkin-lead">Tygodniowy check-in zawodników — otwórz swój indywidualny link od trenera albo wklej go poniżej.</p>
+        <form class="gate-form" id="gate-form" novalidate>
+          <label class="checkin-label" for="gate-link">Indywidualny link albo token</label>
+          <input id="gate-link" name="gate-link" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://szala.coach/checkin/?t=…" />
+          <p class="checkin-error" id="gate-error" hidden></p>
+          <button class="button checkin-submit" type="submit">Otwórz check-in</button>
+        </form>
       </section>
 
       <section class="checkin-card" id="view-loading" hidden>

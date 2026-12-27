@@ -1,4 +1,4 @@
-const CACHE = 'szala-checkin-shell-v1';
+const CACHE = 'szala-checkin-shell-v2';
 const SHELL = ['/checkin/', '/checkin/manifest.webmanifest', '/apple-touch-icon.png', '/favicon.png'];
 
 self.addEventListener('install', (event) => {
@@ -19,6 +19,29 @@ function isApiRequest(url) {
   return url.hostname === 'script.google.com' || url.hostname.endsWith('.google.com');
 }
 
+function tokenFromCookie(header) {
+  const match = String(header || '').match(/(?:^|; )szala_checkin_token=([^;]*)/);
+  if (!match) return '';
+  try {
+    return decodeURIComponent(match[1]).trim();
+  } catch {
+    return match[1].trim();
+  }
+}
+
+async function manifestResponse(request, url) {
+  const source = await fetch('/checkin/manifest.webmanifest');
+  const manifest = await source.json();
+  const token = (url.searchParams.get('t') || tokenFromCookie(request.headers.get('cookie'))).trim();
+  if (token) manifest.start_url = `/checkin/?t=${encodeURIComponent(token)}`;
+  return new Response(JSON.stringify(manifest), {
+    headers: {
+      'Content-Type': 'application/manifest+json; charset=utf-8',
+      'Cache-Control': 'no-store',
+    },
+  });
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request;
   if (request.method !== 'GET') return;
@@ -26,6 +49,11 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (isApiRequest(url)) return;
   if (url.origin !== self.location.origin) return;
+
+  if (url.pathname === '/checkin/manifest.webmanifest') {
+    event.respondWith(manifestResponse(request, url).catch(() => caches.match('/checkin/manifest.webmanifest')));
+    return;
+  }
 
   const isHtml = request.mode === 'navigate' || request.destination === 'document';
   const isScript = request.destination === 'script' || url.pathname.endsWith('.js');

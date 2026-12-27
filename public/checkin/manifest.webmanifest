@@ -1,7 +1,7 @@
 {
+  "id": "/checkin/",
   "name": "SZALA.COACH — Check-in",
   "short_name": "Check-in",
-  "start_url": "/checkin/",
   "scope": "/checkin/",
   "display": "standalone",
   "theme_color": "#252b25",
