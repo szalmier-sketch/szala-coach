@@ -12,7 +12,7 @@ export type SleepTpStatus = 'matches' | 'mismatch' | 'no_data';
 export type AvailabilityMode = 'all_flex' | 'all_trip' | 'previous' | 'custom' | 'flexible';
 export type HealthStatus = 'ok' | 'issue';
 export type WeekChoice = 'upcoming' | 'current';
-export type HubTab = 'checkin' | 'goals' | 'summary';
+export type HubTab = 'checkin' | 'goals' | 'summary' | 'knowledge';
 export type TrendSeries = 'feeling' | 'legs' | 'sleep';
 
 export type Availability = Record<DayKey, DayStatus>;
@@ -66,6 +66,15 @@ export interface HistoryEntry {
   coach_feedback: string;
 }
 
+export interface PartnerOffer {
+  brand: string;
+  category: string;
+  discountLabel: string;
+  promoCode: string;
+  url: string;
+  notes: string;
+}
+
 export interface CheckinGetOk {
   ok: true;
   athlete: CheckinAthlete;
@@ -74,6 +83,7 @@ export interface CheckinGetOk {
   previous: Partial<CheckinFields> | null;
   goals: CheckinGoals | null;
   history: HistoryEntry[];
+  partners: PartnerOffer[];
 }
 
 export interface CheckinGetErr {
@@ -329,13 +339,66 @@ export function formatWeekRange(monday: string): string {
   return `${formatDayShort(monday)} – ${formatDayShort(addDays(monday, 6))}`;
 }
 
-export function raceCountdown(dateYmd: string, today = warsawYmd()): string {
+function monthShortPl(ymd: string): string {
+  const { y, m, d } = parseYmd(ymd);
+  return new Intl.DateTimeFormat('pl-PL', {
+    month: 'short',
+    timeZone: 'UTC',
+  })
+    .format(new Date(Date.UTC(y, m - 1, d, 12)))
+    .replace('.', '');
+}
+
+/** Compact Monday–Sunday label for the week switcher, e.g. `22–28 gru`. */
+export function formatWeekRangeCompact(monday: string): string {
+  const sunday = addDays(monday, 6);
+  const start = parseYmd(monday);
+  const end = parseYmd(sunday);
+  if (start.m === end.m && start.y === end.y) {
+    return `${start.d}–${end.d} ${monthShortPl(monday)}`;
+  }
+  return `${start.d} ${monthShortPl(monday)} – ${end.d} ${monthShortPl(sunday)}`;
+}
+
+export const WEEK_NAV_BACK = 12;
+export const WEEK_NAV_FORWARD = 2;
+
+export function weekNavBounds(now = new Date()): { min: string; max: string; current: string } {
+  const current = currentWeekMonday(now);
+  return {
+    current,
+    min: addDays(current, -7 * WEEK_NAV_BACK),
+    max: addDays(current, 7 * WEEK_NAV_FORWARD),
+  };
+}
+
+export function clampWeekMonday(week: string, now = new Date()): string {
+  const monday = mondayOf(week);
+  const { min, max } = weekNavBounds(now);
+  if (monday < min) return min;
+  if (monday > max) return max;
+  return monday;
+}
+
+export function localYmd(date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function raceCountdown(dateYmd: string, today = localYmd()): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateYmd)) return '';
   const days = diffDays(today, dateYmd);
-  if (days > 1) return `Za ${days} dni`;
-  if (days === 1) return 'Za 1 dzień';
-  if (days === 0) return 'Dzisiaj!';
-  return 'Zakończony';
+  if (days < 0) return 'zrealizowany';
+  if (days === 0) return 'dziś!';
+  if (days === 1) return 'jutro';
+  const weeks = Math.floor(days / 7);
+  return weeks >= 1 ? `za ${days} dni · ${weeks} tyg.` : `za ${days} dni`;
+}
+
+export function isRacePast(dateYmd: string, today = localYmd()): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(dateYmd) && diffDays(today, dateYmd) < 0;
 }
 
 export function availabilitySummary(fields: CheckinFields): string {
@@ -392,6 +455,26 @@ export function normalizeGoals(value: unknown): CheckinGoals | null {
   return goals;
 }
 
+export function normalizePartners(value: unknown): PartnerOffer[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .map((item) => {
+      const record = asRecord(item);
+      if (!record) return null;
+      const brand = typeof record.brand === 'string' ? record.brand.trim() : '';
+      if (!brand) return null;
+      return {
+        brand,
+        category: typeof record.category === 'string' ? record.category.trim() : '',
+        discountLabel: typeof record.discountLabel === 'string' ? record.discountLabel.trim() : '',
+        promoCode: typeof record.promoCode === 'string' ? record.promoCode.trim() : '',
+        url: typeof record.url === 'string' ? record.url.trim() : '',
+        notes: typeof record.notes === 'string' ? record.notes.trim() : '',
+      } satisfies PartnerOffer;
+    })
+    .filter((item): item is PartnerOffer => Boolean(item));
+}
+
 export function normalizeHistory(value: unknown): HistoryEntry[] {
   if (!Array.isArray(value)) return [];
   return value
@@ -435,6 +518,7 @@ export function normalizeGetOk(raw: unknown, fallbackWeek: string): CheckinGetOk
     previous: asRecord(record.previous) as Partial<CheckinFields> | null,
     goals: normalizeGoals(record.goals),
     history: normalizeHistory(record.history),
+    partners: normalizePartners(record.partners),
   };
 }
 
@@ -587,32 +671,71 @@ function demoHistory(currentMonday: string): HistoryEntry[] {
   }));
 }
 
+function demoAvailability(mode: string, week: string, currentMonday: string): Availability {
+  if (week === addDays(currentMonday, -7)) {
+    return {
+      mon: 'flex',
+      tue: 'flex',
+      wed: 'limited',
+      thu: 'flex',
+      fri: 'flex',
+      sat: 'trip',
+      sun: 'off',
+    };
+  }
+  if (mode === 'all_trip') return defaultAvailability('trip');
+  return defaultAvailability('flex');
+}
+
+function historyToFields(entry: HistoryEntry, currentMonday: string): Partial<CheckinFields> {
+  const availability = demoAvailability(entry.availability_mode, entry.week, currentMonday);
+  return {
+    feeling: entry.feeling || 7,
+    legs: entry.legs || 7,
+    sleep_tp_status: entry.sleep_tp_status,
+    sleep_quality: entry.sleep_quality || 7,
+    sleep_note: entry.sleep_note,
+    availability_mode: entry.availability_mode === 'custom' ? 'custom' : entry.availability_mode === 'all_trip' ? 'all_trip' : 'all_flex',
+    availability,
+    availability_note: '',
+    health_status: entry.health_status,
+    health_note: entry.health_note,
+    coach_note: entry.coach_note,
+  };
+}
+
+/** Demo form values for a Monday week. Future weeks stay empty so planning starts fresh. */
+export function demoFieldsForWeek(week: string, currentMonday = currentWeekMonday()): Partial<CheckinFields> | null {
+  if (week > currentMonday) return null;
+  if (week === currentMonday) {
+    return {
+      feeling: 7,
+      legs: 8,
+      sleep_tp_status: 'matches',
+      sleep_quality: 7,
+      sleep_note: '',
+      availability_mode: 'all_flex',
+      availability: defaultAvailability('flex'),
+      availability_note: '',
+      health_status: 'ok',
+      health_note: '',
+      coach_note: 'Bieżący tydzień: spokojny weekend i basen.',
+    };
+  }
+  const entry = demoHistory(currentMonday).find((item) => item.week === week);
+  return entry ? historyToFields(entry, currentMonday) : null;
+}
+
 /** Local preview payload. Uses a generic placeholder name only — never a real athlete. */
 export function demoCheckin(week: string, existing: Partial<CheckinFields> | null): CheckinGetOk {
   const today = warsawYmd();
+  const currentMonday = currentWeekMonday();
   return {
     ok: true,
     athlete: { name: 'Jan Kowalski (Podgląd)', firstName: 'Jan' },
     week,
     existing,
-    previous: {
-      feeling: 6,
-      legs: 6,
-      sleep_tp_status: 'matches',
-      sleep_quality: 7,
-      availability_mode: 'custom',
-      availability: {
-        mon: 'flex',
-        tue: 'flex',
-        wed: 'limited',
-        thu: 'flex',
-        fri: 'flex',
-        sat: 'trip',
-        sun: 'off',
-      },
-      availability_note: '',
-      health_status: 'ok',
-    },
+    previous: demoFieldsForWeek(addDays(week, -7), currentMonday),
     goals: {
       raceA: {
         name: 'IRONMAN 70.3',
@@ -629,5 +752,23 @@ export function demoCheckin(week: string, existing: Partial<CheckinFields> | nul
       updatedAt: `${today}T08:00:00.000Z`,
     },
     history: demoHistory(currentWeekMonday()),
+    partners: [
+      {
+        brand: 'Przykładowy partner — Żywienie',
+        category: 'Żywienie',
+        discountLabel: 'Kod demo',
+        promoCode: 'DEMO-SZALA',
+        url: 'https://example.com/demo-zywienie',
+        notes: 'Karta przykładowa do podglądu układu i przycisku kopiowania. To nie jest prawdziwa zniżka.',
+      },
+      {
+        brand: 'Przykładowy partner — Sprzęt',
+        category: 'Sprzęt',
+        discountLabel: 'Podgląd',
+        promoCode: '',
+        url: 'https://example.com/demo-sprzet',
+        notes: 'Druga karta przykładowa bez kodu, żeby sprawdzić układ bez przycisku Kopiuj kod.',
+      },
+    ],
   };
 }

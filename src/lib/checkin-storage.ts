@@ -66,15 +66,6 @@ export function clearDraft(token: string, week: string) {
 export function readCache(token: string, week: string): CheckinGetOk | null {
   const cached = readJson<CheckinGetOk>(cacheKey(token, week));
   if (cached?.ok) return cached;
-  try {
-    for (const key of Object.keys(localStorage)) {
-      if (!key.startsWith(`szala_checkin_cache_${token}_`)) continue;
-      const fallback = readJson<CheckinGetOk>(key);
-      if (fallback?.ok) return { ...fallback, week };
-    }
-  } catch {
-    return null;
-  }
   return null;
 }
 

@@ -10,19 +10,24 @@ import {
   availabilityModeLabel,
   availabilitySummary,
   defaultAvailability,
+  clampWeekMonday,
+  currentWeekMonday,
   defaultFields,
   demoCheckin,
+  demoFieldsForWeek,
   fetchCheckin,
   formatAxisDate,
   formatDatePl,
   formatWeekRange,
+  formatWeekRangeCompact,
   historyAverages,
   mergeFields,
   nextDayStatus,
+  isRacePast,
   raceCountdown,
   saveCheckin,
   upsertHistory,
-  weekMonday,
+  weekNavBounds,
   type AvailabilityMode,
   type CheckinFields,
   type CheckinGetOk,
@@ -31,10 +36,11 @@ import {
   type HealthStatus,
   type HistoryEntry,
   type HubTab,
+  type PartnerOffer,
   type SleepTpStatus,
   type TrendSeries,
-  type WeekChoice,
 } from '../lib/checkin';
+import { fuelPlan, TP_COMMENT_TEMPLATE, type FuelCondition, type FuelDuration, type FuelIntensity } from '../lib/fuel';
 import {
   clearDraft,
   clearSessionStorage,
@@ -99,8 +105,7 @@ export function initCheckin() {
   let token = demo ? DEMO_TOKEN : urlToken || readSavedToken();
   if (!demo && urlToken) saveToken(urlToken);
 
-  let weekChoice: WeekChoice = 'upcoming';
-  let week = weekMonday(weekChoice);
+  let week = currentWeekMonday();
   let fields = defaultFields();
   let previous: Partial<CheckinFields> | null = null;
   let daysOpen = false;
@@ -108,7 +113,9 @@ export function initCheckin() {
   let hubTab: HubTab = 'checkin';
   let goals: CheckinGoals | null = null;
   let history: HistoryEntry[] = [];
+  let partners: PartnerOffer[] = [];
   let fromCache = false;
+  let loadSeq = 0;
   const seriesOn: Record<TrendSeries, boolean> = { feeling: true, legs: true, sleep: true };
 
   const feeling = input('feeling');
@@ -222,8 +229,28 @@ export function initCheckin() {
     setHidden('tab-checkin', tab !== 'checkin');
     setHidden('tab-goals', tab !== 'goals');
     setHidden('tab-summary', tab !== 'summary');
+    setHidden('tab-knowledge', tab !== 'knowledge');
     if (tab === 'goals') renderGoals();
     if (tab === 'summary') renderSummary();
+    if (tab === 'knowledge') renderPartners();
+  }
+
+  function renderPartners() {
+    const empty = partners.length === 0;
+    $('partners-empty').hidden = !empty;
+    const list = $('partners-list');
+    list.innerHTML = partners
+      .map((partner, index) => {
+        const href = /^https?:\/\//i.test(partner.url) ? partner.url : '';
+        const link = href
+          ? `<a href="${escapeHtml(href)}" target="_blank" rel="noopener noreferrer">Otwórz</a>`
+          : '';
+        const copy = partner.promoCode
+          ? `<button class="copy-code" type="button" data-copy-index="${index}">Kopiuj kod</button>`
+          : '';
+        return `<article class="partner-card"><div class="partner-card__top"><h3>${escapeHtml(partner.brand)}</h3>${partner.category ? `<span class="partner-pill">${escapeHtml(partner.category)}</span>` : ''}${partner.discountLabel ? `<span class="partner-badge">${escapeHtml(partner.discountLabel)}</span>` : ''}</div>${partner.notes ? `<p>${escapeHtml(partner.notes)}</p>` : ''}${partner.promoCode ? `<p class="partner-code">${escapeHtml(partner.promoCode)}</p>` : ''}<div class="partner-card__actions">${link}${copy}</div></article>`;
+      })
+      .join('');
   }
 
   function renderGoals() {
@@ -235,7 +262,10 @@ export function initCheckin() {
     const raceA = goals.raceA;
     $('goal-race-a').hidden = !raceA;
     if (raceA) {
-      $('goal-a-countdown').textContent = raceCountdown(raceA.date);
+      const countdown = $('goal-a-countdown');
+      countdown.textContent = raceCountdown(raceA.date);
+      countdown.hidden = !raceCountdown(raceA.date);
+      countdown.classList.toggle('is-past', isRacePast(raceA.date));
       $('goal-a-name').textContent = raceA.name;
       $('goal-a-date').textContent = formatDatePl(raceA.date);
       const distance = $('goal-a-distance');
@@ -251,7 +281,7 @@ export function initCheckin() {
     side.innerHTML = extras
       .map(
         ({ label, race }) =>
-          `<article class="goal-row"><div><strong>${escapeHtml(label)} · ${escapeHtml(race.name)}</strong><span>${escapeHtml(formatDatePl(race.date))}</span></div><em>${escapeHtml(raceCountdown(race.date))}</em></article>`,
+          `<article class="goal-row"><div><strong>${escapeHtml(label)} · ${escapeHtml(race.name)}</strong><span>${escapeHtml(formatDatePl(race.date))}</span></div><em class="race-pill${isRacePast(race.date) ? ' is-past' : ''}" data-race-countdown>${escapeHtml(raceCountdown(race.date))}</em></article>`,
       )
       .join('');
 
@@ -335,12 +365,12 @@ export function initCheckin() {
     previous = data.previous;
     goals = data.goals;
     history = data.history || [];
+    partners = data.partners || [];
     fromCache = cached;
     $('athlete-name').textContent = data.athlete.name || athleteFirstName;
     $('athlete-hello').textContent = `Cześć, ${athleteFirstName}`;
-    week = data.week || week;
-    $('week-range').textContent = formatWeekRange(week);
-    setPressed('week', weekChoice);
+    week = clampWeekMonday(week);
+    renderWeekChrome();
     const draft = token ? readDraft(token, week) : null;
     fillForm(draft ? mergeFields(draft) : mergeFields(data.existing));
     $('form-error').hidden = true;
@@ -348,6 +378,8 @@ export function initCheckin() {
     $('cache-note').hidden = !fromCache;
     $('offline-banner').hidden = true;
     $('checkin-form').hidden = false;
+    $('checkin-form').classList.remove('is-loading');
+    $('checkin-form').removeAttribute('aria-busy');
     $('view-saved').hidden = true;
     submitBtn.disabled = false;
     submitBtn.textContent = 'Wyślij check-in';
@@ -356,21 +388,42 @@ export function initCheckin() {
     maybeShowInstallTip();
   }
 
+  function renderWeekChrome() {
+    const bounds = weekNavBounds();
+    $('week-range').textContent = formatWeekRangeCompact(week);
+    $('week-range').setAttribute('data-week', week);
+    const prev = $('week-prev') as HTMLButtonElement;
+    const next = $('week-next') as HTMLButtonElement;
+    prev.disabled = week <= bounds.min;
+    next.disabled = week >= bounds.max;
+    $('week-home').hidden = week === bounds.current;
+  }
+
+  function setFormLoading(loading: boolean) {
+    form.classList.toggle('is-loading', loading);
+    if (loading) form.setAttribute('aria-busy', 'true');
+    else form.removeAttribute('aria-busy');
+    submitBtn.disabled = loading;
+  }
+
   function maybeShowInstallTip() {
     const tip = $('install-tip');
     const mobile = window.matchMedia('(max-width: 820px)').matches;
     tip.hidden = !mobile || isStandaloneDisplay() || installTipDismissed();
   }
 
-  async function loadWeek() {
-    week = weekMonday(weekChoice);
-    $('week-range').textContent = formatWeekRange(week);
-    setPressed('week', weekChoice);
+  async function loadWeek(options: { keepHub?: boolean } = {}) {
+    week = clampWeekMonday(week);
+    renderWeekChrome();
+    const seq = ++loadSeq;
+    const hubVisible = !$('view-hub').hidden;
 
     if (demo) {
-      const payload = demoCheckin(week, readDraft(DEMO_TOKEN, week));
+      const existing = demoFieldsForWeek(week);
+      const payload = demoCheckin(week, existing);
       const storedHistory = history.length ? history : payload.history;
-      showHub({ ...payload, history: storedHistory, existing: readDraft(DEMO_TOKEN, week) });
+      if (seq !== loadSeq) return;
+      showHub({ ...payload, history: storedHistory, existing });
       return;
     }
 
@@ -379,25 +432,55 @@ export function initCheckin() {
       return;
     }
 
-    setView('loading');
+    if (options.keepHub && hubVisible) setFormLoading(true);
+    else setView('loading');
+
     try {
       const data = await fetchCheckin(apiUrl, token, week);
+      if (seq !== loadSeq) return;
       if (!data.ok) {
+        setFormLoading(false);
         setView(data.error === 'invalid_token' ? 'invalid' : 'error');
         return;
       }
       writeCache(token, week, data);
-      showHub(data, false);
+      showHub({ ...data, week }, false);
     } catch {
+      if (seq !== loadSeq) return;
       const cached = readCache(token, week);
       if (cached) {
         showHub({ ...cached, week }, true);
         $('offline-banner').hidden = false;
         return;
       }
+      if (options.keepHub && hubVisible) {
+        showHub(
+          {
+            ok: true,
+            athlete: { name: athleteFirstName, firstName: athleteFirstName },
+            week,
+            existing: null,
+            previous: null,
+            goals,
+            history,
+            partners,
+          },
+          true,
+        );
+        $('offline-banner').hidden = false;
+        return;
+      }
       $('error-copy').textContent = 'Nie udało się wczytać check-inu. Sprawdź połączenie i spróbuj ponownie.';
       setView('error');
     }
+  }
+
+  function goToWeek(nextWeek: string) {
+    const target = clampWeekMonday(nextWeek);
+    if (target === week) return;
+    persistDraft();
+    week = target;
+    void loadWeek({ keepHub: true });
   }
 
   function bindDraft(el: HTMLElement) {
@@ -447,18 +530,28 @@ export function initCheckin() {
     btn.addEventListener('click', () => applyMode(btn.dataset.value as AvailabilityMode));
   });
 
-  document.querySelectorAll<HTMLButtonElement>('[data-group="week"]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const next = btn.dataset.value as WeekChoice;
-      if (next === weekChoice) return;
-      persistDraft();
-      weekChoice = next;
-      void loadWeek();
-    });
-  });
+  $('week-prev').addEventListener('click', () => goToWeek(addDays(week, -7)));
+  $('week-next').addEventListener('click', () => goToWeek(addDays(week, 7)));
+  $('week-home').addEventListener('click', () => goToWeek(currentWeekMonday()));
 
   document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((btn) => {
     btn.addEventListener('click', () => setTab(btn.dataset.tab as HubTab));
+  });
+
+  $('partners-list').addEventListener('click', async (event) => {
+    const btn = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-copy-index]');
+    if (!btn) return;
+    const partner = partners[Number(btn.dataset.copyIndex)];
+    if (!partner?.promoCode) return;
+    try {
+      await navigator.clipboard.writeText(partner.promoCode);
+      btn.textContent = 'Skopiowano!';
+      window.setTimeout(() => {
+        if (btn.isConnected) btn.textContent = 'Kopiuj kod';
+      }, 1600);
+    } catch {
+      btn.textContent = partner.promoCode;
+    }
   });
 
   document.querySelectorAll<HTMLButtonElement>('[data-series]').forEach((btn) => {
@@ -512,6 +605,7 @@ export function initCheckin() {
       token = '';
       history = [];
       goals = null;
+      partners = [];
       const url = new URL(location.href);
       url.searchParams.delete('t');
       historyReplace(url);
@@ -557,7 +651,7 @@ export function initCheckin() {
       if (token) {
         clearDraft(token, week);
         const cached = readCache(token, week);
-        if (cached) writeCache(token, week, { ...cached, existing: payload, history, goals });
+        if (cached) writeCache(token, week, { ...cached, existing: payload, history, goals, partners });
       }
       fields = payload;
       $('checkin-form').hidden = true;
@@ -570,6 +664,59 @@ export function initCheckin() {
       submitBtn.textContent = 'Wyślij check-in';
     }
   });
+
+  const fuelState = {
+    duration: 60 as FuelDuration,
+    intensity: 'easy' as FuelIntensity,
+    condition: 'normal' as FuelCondition,
+  };
+
+  function renderFuel() {
+    const plan = fuelPlan(fuelState.duration, fuelState.intensity, fuelState.condition);
+    $('fuel-carbs').textContent = plan.carbs;
+    $('fuel-carbs-note').textContent = plan.carbsNote;
+    $('fuel-carbs-note').hidden = !plan.carbsNote;
+    $('fuel-fluids').textContent = plan.fluids;
+    $('fuel-sodium').textContent = plan.sodium;
+    $('fuel-after').textContent = plan.after;
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('[data-fuel]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const group = btn.dataset.fuel;
+      const value = btn.dataset.value || '';
+      if (group === 'duration') fuelState.duration = Number(value) as FuelDuration;
+      if (group === 'intensity') fuelState.intensity = value as FuelIntensity;
+      if (group === 'condition') fuelState.condition = value as FuelCondition;
+      document.querySelectorAll<HTMLButtonElement>(`[data-fuel="${group}"]`).forEach((item) => {
+        const on = item === btn;
+        item.classList.toggle('is-active', on);
+        item.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      renderFuel();
+    });
+  });
+  renderFuel();
+
+  $('copy-tp-template').addEventListener('click', async () => {
+    const btn = $('copy-tp-template');
+    try {
+      await navigator.clipboard.writeText(TP_COMMENT_TEMPLATE);
+      btn.textContent = 'Skopiowano szablon!';
+      window.setTimeout(() => {
+        if (btn.isConnected) btn.textContent = 'Kopiuj szablon do TP';
+      }, 2000);
+    } catch {
+      btn.textContent = 'Nie udało się skopiować';
+    }
+  });
+
+  function syncOfflinePill() {
+    $('offline-pill').hidden = navigator.onLine;
+  }
+  window.addEventListener('online', syncOfflinePill);
+  window.addEventListener('offline', syncOfflinePill);
+  syncOfflinePill();
 
   maybeShowInstallTip();
 

@@ -2,11 +2,12 @@
 
 Prywatna, nieindeksowana strona dla zawodników. Nie linkuj jej w menu ani w stopce. W repozytorium nie umieszczaj imion zawodników, tokenów, adresów e-mail ani identyfikatorów TrainingPeaks.
 
-Na `/checkin/` są trzy zakładki:
+Na `/checkin/` są cztery zakładki:
 
-- **Check-in** — szybki tygodniowy formularz.
+- **Check-in** — szybki tygodniowy formularz z przełącznikiem tygodni (`←` / `→`). Można wrócić do 12 tygodni wstecz i zaplanować dyspozycyjność do 2 tygodni do przodu. Szkic w `localStorage` jest zapisany osobno dla tokenu i poniedziałku tygodnia.
 - **Cele** — start A/B/C, cel bloku i notatka o strefach z pola `goals` w `doGet`.
 - **Podsumowania** — do 8 ostatnich tygodni z pola `history`, w tym kolumna `coach_feedback` pokazywana jako „Komentarz trenera”.
+- **Wiedza** — wskazówki treningowe, kalkulator paliwa, szablon komentarza TP oraz zniżki partnerskie z tablicy `partners` w `doGet`. Kody zniżek nie są wpisywane na stałe w repozytorium.
 
 ## Podgląd bez backendu
 
@@ -16,7 +17,7 @@ Lokalnie albo na podglądzie:
 /checkin/?demo=1
 ```
 
-Tryb demo wypełnia wszystkie trzy zakładki przykładowymi danymi z ogólną etykietą „Jan Kowalski (Podgląd)”. Zapis zostaje w przeglądarce i nic nie idzie do trenera.
+Tryb demo wypełnia zakładki przykładowymi danymi z ogólną etykietą „Jan Kowalski (Podgląd)”. Przełączanie tygodni działa bez sieci: bieżący i poprzednie tygodnie biorą dane z historii demo, a kolejne tygodnie otwierają pusty formularz. Zapis zostaje w przeglądarce i nic nie idzie do trenera.
 
 Bez parametru `?t=` strona najpierw sprawdza zapisany token w `localStorage` (`szala_checkin_token`). Jeśli go nie ma, pokazuje kartę z prośbą o indywidualny link od trenera. „Zmień link / wyloguj” czyści zapis.
 
