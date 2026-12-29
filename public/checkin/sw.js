@@ -1,4 +1,4 @@
-const CACHE = 'szala-checkin-shell-v3';
+const CACHE = 'szala-checkin-shell-v4';
 const SHELL = ['/checkin/', '/checkin/manifest.webmanifest', '/apple-touch-icon.png', '/favicon.png'];
 
 self.addEventListener('install', (event) => {

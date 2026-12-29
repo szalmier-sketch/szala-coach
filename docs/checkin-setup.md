@@ -4,7 +4,7 @@ Prywatna, nieindeksowana strona dla zawodników. Nie linkuj jej w menu ani w sto
 
 Na `/checkin/` są cztery zakładki:
 
-- **Check-in** — szybki tygodniowy formularz z przełącznikiem tygodni (`←` / `→`). Można wrócić do 12 tygodni wstecz i zaplanować dyspozycyjność do 2 tygodni do przodu. Szkic w `localStorage` jest zapisany osobno dla tokenu i poniedziałku tygodnia.
+- **Check-in** — szybki tygodniowy formularz z przełącznikiem tygodni (`←` / `→`). Można wrócić do 12 tygodni wstecz i zaplanować dyspozycyjność do 2 tygodni do przodu. Są też opcjonalne pomiary (tętno, masa, sen, stres, nastrój), godziny tygodnia oraz sekcja **Dostępność** z okresami (np. narty, tylko pływanie), które coachOS synchronizuje z TrainingPeaks. Szkic w `localStorage` jest zapisany osobno dla tokenu i poniedziałku tygodnia. Okresy dodane offline czekają w kolejce i wysyłają się po powrocie sieci.
 - **Cele** — start A/B/C, cel bloku i notatka o strefach z pola `goals` w `doGet`.
 - **Podsumowania** — do 8 ostatnich tygodni z pola `history`, w tym kolumna `coach_feedback` pokazywana jako „Komentarz trenera”.
 - **Wiedza** — wskazówki treningowe, kalkulator paliwa, szablon komentarza TP oraz zniżki partnerskie z tablicy `partners` w `doGet`. Kody zniżek nie są wpisywane na stałe w repozytorium.
@@ -68,4 +68,4 @@ Nie zapisuj tokenów zawodników w Variables, Secrets używanych w frontendzie, 
 - W `history` kolumna `coach_feedback` to komentarz trenera widoczny dla zawodnika.
 - `POST <API_URL>` z `Content-Type: text/plain;charset=utf-8` i JSON-em check-inu (bez preflight CORS przy Apps Script).
 
-Szczegóły pól formularza są w `src/lib/checkin.ts`.
+Szczegóły pól formularza są w `src/lib/checkin.ts`. Kontrakt synchronizacji z TrainingPeaks (zdrowie, godziny, okresy, akcje `list_availability` i `mark_availability_synced`) jest w [`docs/checkin-tp-sync.md`](checkin-tp-sync.md). Backend w repozytorium: `apps-script/Code.gs`.

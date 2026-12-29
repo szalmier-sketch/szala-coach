@@ -85,6 +85,17 @@ const samplePayload = {
       coach_feedback: 'Komentarz testowy',
     },
   ],
+    availability_periods: [
+    {
+      id: 'period-ski-1',
+      from: '2027-01-07',
+      to: '2027-01-10',
+      status: 'limited',
+      sports: ['swim'],
+      hours_per_day: 1.5,
+      note: 'narty',
+    },
+  ],
   partners: [
     {
       brand: 'Partner testowy',
@@ -810,6 +821,123 @@ try {
     await standalonePage.waitForSelector('#view-hub:not([hidden])');
     assert(await standalonePage.locator('#install-tip').isHidden(), 'install prompt should hide in standalone mode');
     await standalone.close();
+  });
+
+  await check('demo shows Dostępność, ski period and optional health metrics', async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto(`${BASE}/checkin/?demo=1`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(`${BASE}/checkin/?demo=1`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-hub:not([hidden])');
+    assert(await page.locator('#availability-section').isVisible(), 'Dostępność section missing');
+    assert((await page.locator('#availability-section h2').textContent()) === 'Dostępność', 'Dostępność heading mismatch');
+    assert((await page.locator('#period-list').textContent())?.includes('narty'), 'demo ski note missing');
+    assert((await page.locator('#period-list').textContent())?.toLowerCase().includes('pływanie'), 'demo swim-only period missing');
+    assert((await page.locator('#resting_hr').inputValue()) === '48', 'demo resting HR missing');
+    assert((await page.locator('#sleep_hours').inputValue()) === '7.5', 'demo sleep hours missing');
+    assert((await page.locator('#hours_mon').inputValue()) === '1.5', 'demo Monday hours missing');
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth);
+    assert(!overflow, 'horizontal overflow with new availability section');
+    await page.close();
+  });
+
+  await check('demo can add, edit and delete an availability period', async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.goto(`${BASE}/checkin/?demo=1`, { waitUntil: 'networkidle' });
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(`${BASE}/checkin/?demo=1`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-hub:not([hidden])');
+    await page.locator('#period-from').fill('2027-02-01');
+    await page.locator('#period-to').fill('2027-02-03');
+    await page.click('[data-group="period-status"][data-value="unavailable"]');
+    await page.locator('#period-note').fill('wyjazd służbowy');
+    await page.click('#period-save');
+    await page.waitForFunction(() => document.querySelector('#period-list')?.textContent?.includes('wyjazd służbowy'));
+    assert((await page.locator('#period-list').textContent())?.includes('Niedostępny'), 'unavailable status missing after add');
+    await page.click('[data-period-edit]');
+    await page.locator('#period-note').fill('narty poprawione');
+    await page.click('#period-save');
+    await page.waitForFunction(() => document.querySelector('#period-list')?.textContent?.includes('narty poprawione'));
+    const before = await page.locator('.period-card').count();
+    await page.locator('.period-card').last().locator('[data-period-delete]').click();
+    await page.waitForFunction((count) => document.querySelectorAll('.period-card').length === count - 1, before);
+    await page.close();
+  });
+
+  await check('POST includes health metrics and weekly hours', async () => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    let posted = null;
+    await mockApi(page, async (route) => {
+      if (route.request().method() === 'GET') return json(route, samplePayload);
+      posted = JSON.parse(route.request().postData() || '{}');
+      return json(route, { ok: true, saved: true, week: samplePayload.week, updatedAt: '2026-12-26T12:00:00.000Z' });
+    });
+    await page.goto(`${BASE}/checkin/?t=health-token`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-hub:not([hidden])');
+    await page.locator('#resting_hr').fill('51');
+    await page.locator('#body_weight').fill('70.2');
+    await page.locator('#sleep_hours').fill('6.5');
+    await page.locator('#stress').fill('4');
+    await page.locator('#mood').fill('7');
+    await page.locator('#hours_wed').fill('1');
+    await page.locator('#hours_total').fill('11');
+    await page.click('#submit-btn');
+    await page.waitForSelector('#view-saved:not([hidden])');
+    assert(posted?.resting_hr === 51, `resting_hr not posted: ${posted?.resting_hr}`);
+    assert(posted?.body_weight === 70.2, `body_weight not posted: ${posted?.body_weight}`);
+    assert(posted?.sleep_hours === 6.5, `sleep_hours not posted: ${posted?.sleep_hours}`);
+    assert(posted?.hours?.wed === 1, `hours.wed not posted: ${JSON.stringify(posted?.hours)}`);
+    assert(posted?.hours_total === 11, `hours_total not posted: ${posted?.hours_total}`);
+    await page.close();
+  });
+
+  await check('offline availability period queues and sends when back online', async () => {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    const saves = [];
+    await mockApi(page, async (route) => {
+      if (route.request().method() === 'GET') return json(route, { ...samplePayload, availability_periods: [] });
+      const body = JSON.parse(route.request().postData() || '{}');
+      if (body.action === 'save_availability') {
+        saves.push(body);
+        return json(route, {
+          ok: true,
+          saved: true,
+          period: {
+            id: body.id,
+            from: body.from,
+            to: body.to,
+            status: body.status,
+            sports: body.sports,
+            hours_per_day: body.hours_per_day,
+            note: body.note,
+          },
+        });
+      }
+      return json(route, { ok: true, saved: true, week: samplePayload.week, updatedAt: '2026-12-26T12:00:00.000Z' });
+    });
+    await page.goto(`${BASE}/checkin/?t=offline-period`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#view-hub:not([hidden])');
+    await context.setOffline(true);
+    await page.waitForSelector('#offline-pill:not([hidden])');
+    await page.locator('#period-from').fill('2027-01-07');
+    await page.locator('#period-to').fill('2027-01-10');
+    await page.click('#period-sports [data-sport="swim"]');
+    await page.locator('#period-note').fill('narty');
+    await page.click('#period-save');
+    await page.waitForSelector('#period-queue-note:not([hidden])');
+    assert((await page.locator('#period-list').textContent())?.includes('narty'), 'offline period not listed');
+    const queued = await page.evaluate(() => localStorage.getItem('szala_checkin_period_queue_offline-period'));
+    assert(queued && queued.includes('save'), `period was not queued: ${queued}`);
+    await context.setOffline(false);
+    await page.waitForFunction(() => {
+      const raw = localStorage.getItem('szala_checkin_period_queue_offline-period');
+      return !raw || raw === '[]';
+    });
+    assert(saves.length === 1, `expected one save_availability POST, got ${saves.length}`);
+    assert(saves[0].note === 'narty', 'queued period note mismatch');
+    assert(Array.isArray(saves[0].sports) && saves[0].sports.includes('swim'), 'queued sports missing swim');
+    await context.close();
   });
 
   await check('appinstalled hides the install prompt', async () => {
