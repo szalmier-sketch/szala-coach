@@ -13,23 +13,34 @@ import {
   clampWeekMonday,
   currentWeekMonday,
   defaultFields,
+  defaultHours,
+  deleteAvailabilityPeriod,
+  demoAvailabilityPeriods,
   demoCheckin,
   demoFieldsForWeek,
   extractCheckinToken,
   fetchCheckin,
   formatAxisDate,
   formatDatePl,
+  formatPeriodRange,
   formatWeekRange,
   formatWeekRangeCompact,
   historyAverages,
   mergeFields,
+  newPeriodId,
   nextDayStatus,
   isRacePast,
+  optionalNumber,
   raceCountdown,
+  saveAvailabilityPeriod,
   saveCheckin,
+  sportsSummary,
   upsertHistory,
   weekNavBounds,
+  DAY_KEYS as HOUR_DAYS,
+  PERIOD_STATUS_LABELS,
   type AvailabilityMode,
+  type AvailabilityPeriod,
   type CheckinFields,
   type CheckinGetOk,
   type CheckinGoals,
@@ -38,8 +49,11 @@ import {
   type HistoryEntry,
   type HubTab,
   type PartnerOffer,
+  type PeriodStatus,
   type SleepTpStatus,
+  type SportKey,
   type TrendSeries,
+  type WeekHours,
 } from '../lib/checkin';
 import { fuelPlan, TP_COMMENT_TEMPLATE, type FuelCondition, type FuelDuration, type FuelIntensity } from '../lib/fuel';
 import {
@@ -48,16 +62,25 @@ import {
 } from '../lib/checkin-install';
 import {
   clearDraft,
+  clearPendingCheckin,
   clearSessionStorage,
   dismissInstallTip,
+  enqueuePeriodDelete,
+  enqueuePeriodSave,
   installTipDismissed,
   isStandaloneDisplay,
   readCache,
   readDraft,
+  readPendingCheckin,
+  readPeriodQueue,
+  readPeriods,
   readSavedToken,
   saveToken,
   writeCache,
   writeDraft,
+  writePendingCheckin,
+  writePeriodQueue,
+  writePeriods,
 } from '../lib/checkin-storage';
 
 const DEMO_TOKEN = 'demo';
@@ -127,6 +150,9 @@ export function initCheckin() {
   let goals: CheckinGoals | null = null;
   let history: HistoryEntry[] = [];
   let partners: PartnerOffer[] = [];
+  let periods: AvailabilityPeriod[] = [];
+  let periodStatus: PeriodStatus = 'limited';
+  let periodSports: SportKey[] = [];
   let fromCache = false;
   let loadSeq = 0;
   let deferredPrompt: BeforeInstallPromptEvent | null = capturedInstallPrompt;
@@ -140,6 +166,12 @@ export function initCheckin() {
   const availabilityNote = input('availability_note');
   const healthNote = input('health_note');
   const coachNote = textarea('coach_note');
+  const sleepHours = input('sleep_hours');
+  const restingHr = input('resting_hr');
+  const bodyWeight = input('body_weight');
+  const stress = input('stress');
+  const mood = input('mood');
+  const hoursTotal = input('hours_total');
   const form = $('checkin-form') as HTMLFormElement;
   const submitBtn = $('submit-btn') as HTMLButtonElement;
 
@@ -205,6 +237,15 @@ export function initCheckin() {
     availabilityNote.value = fields.availability_note;
     healthNote.value = fields.health_note;
     coachNote.value = fields.coach_note;
+    sleepHours.value = fields.sleep_hours == null ? '' : String(fields.sleep_hours);
+    restingHr.value = fields.resting_hr == null ? '' : String(fields.resting_hr);
+    bodyWeight.value = fields.body_weight == null ? '' : String(fields.body_weight);
+    stress.value = fields.stress == null ? '' : String(fields.stress);
+    mood.value = fields.mood == null ? '' : String(fields.mood);
+    hoursTotal.value = fields.hours_total == null ? '' : String(fields.hours_total);
+    HOUR_DAYS.forEach((key) => {
+      input(`hours_${key}`).value = fields.hours[key] == null ? '' : String(fields.hours[key]);
+    });
     syncSlider('feeling', feeling);
     syncSlider('legs', legs);
     syncSlider('sleep', sleepQuality);
@@ -231,7 +272,22 @@ export function initCheckin() {
       health_status: fields.health_status,
       health_note: fields.health_status === 'issue' ? healthNote.value.trim() : '',
       coach_note: coachNote.value.trim(),
+      resting_hr: optionalNumber(restingHr.value, 30, 220),
+      body_weight: optionalNumber(bodyWeight.value, 30, 250),
+      sleep_hours: optionalNumber(sleepHours.value, 0, 16),
+      stress: optionalNumber(stress.value, 1, 10),
+      mood: optionalNumber(mood.value, 1, 10),
+      hours: readHours(),
+      hours_total: optionalNumber(hoursTotal.value, 0, 80),
     };
+  }
+
+  function readHours(): WeekHours {
+    const hours = defaultHours();
+    HOUR_DAYS.forEach((key) => {
+      hours[key] = optionalNumber(input(`hours_${key}`).value, 0, 24);
+    });
+    return hours;
   }
 
   function setTab(tab: HubTab) {
@@ -381,6 +437,7 @@ export function initCheckin() {
     goals = data.goals;
     history = data.history || [];
     partners = data.partners || [];
+    periods = mergePeriodState(data.availability_periods || []);
     fromCache = cached;
     $('athlete-name').textContent = data.athlete.name || athleteFirstName;
     $('athlete-hello').textContent = `Cześć, ${athleteFirstName}`;
@@ -400,7 +457,171 @@ export function initCheckin() {
     submitBtn.textContent = 'Wyślij check-in';
     setView('hub');
     setTab(hubTab);
+    renderPeriods();
+    resetPeriodForm();
     maybeShowInstallTip();
+    void flushQueues();
+  }
+
+  function mergePeriodState(remote: AvailabilityPeriod[]): AvailabilityPeriod[] {
+    const local = token ? readPeriods(token) : [];
+    const queue = token ? readPeriodQueue(token) : [];
+    const byId = new Map<string, AvailabilityPeriod>();
+    remote.forEach((period) => byId.set(period.id, period));
+    if (demo) {
+      const stored = local.length ? local : demoAvailabilityPeriods();
+      stored.forEach((period) => byId.set(period.id, period));
+    } else {
+      local.forEach((period) => {
+        if (!byId.has(period.id)) byId.set(period.id, period);
+      });
+    }
+    queue.forEach((item) => {
+      if (item.op === 'delete') byId.delete(item.id);
+      if (item.op === 'save') byId.set(item.period.id, item.period);
+    });
+    const next = [...byId.values()].sort((a, b) => (a.from === b.from ? a.id.localeCompare(b.id) : a.from.localeCompare(b.from)));
+    if (token) writePeriods(token, next);
+    return next;
+  }
+
+  function renderPeriods() {
+    const list = $('period-list');
+    $('periods-empty').hidden = periods.length > 0;
+    const queued = token ? readPeriodQueue(token).length > 0 : false;
+    $('period-queue-note').hidden = !queued;
+    list.innerHTML = periods
+      .map((period) => {
+        const hours = period.hours_per_day == null ? '' : ` · ${period.hours_per_day} h/dzień`;
+        const note = period.note ? ` · ${escapeHtml(period.note)}` : '';
+        return `<article class="period-card" data-period-id="${escapeHtml(period.id)}" data-status="${period.status}"><strong>${escapeHtml(formatPeriodRange(period.from, period.to))}</strong><p>${escapeHtml(PERIOD_STATUS_LABELS[period.status])} · ${escapeHtml(sportsSummary(period.sports))}${escapeHtml(hours)}${note}</p><div class="period-card__actions"><button class="button button--outline" type="button" data-period-edit="${escapeHtml(period.id)}">Edytuj</button><button class="button button--outline" type="button" data-period-delete="${escapeHtml(period.id)}">Usuń</button></div></article>`;
+      })
+      .join('');
+  }
+
+  function setPeriodSports(next: SportKey[]) {
+    periodSports = next;
+    document.querySelectorAll<HTMLButtonElement>('#period-sports [data-sport]').forEach((btn) => {
+      const on = periodSports.includes(btn.dataset.sport as SportKey);
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function resetPeriodForm() {
+    input('period-id').value = '';
+    input('period-from').value = '';
+    input('period-to').value = '';
+    input('period-hours').value = '';
+    input('period-note').value = '';
+    periodStatus = 'limited';
+    setPressed('period-status', 'limited');
+    setPeriodSports([]);
+    $('period-error').hidden = true;
+    $('period-save').textContent = 'Dodaj okres';
+    $('period-cancel').hidden = true;
+  }
+
+  function fillPeriodForm(period: AvailabilityPeriod) {
+    input('period-id').value = period.id;
+    input('period-from').value = period.from;
+    input('period-to').value = period.to;
+    input('period-hours').value = period.hours_per_day == null ? '' : String(period.hours_per_day);
+    input('period-note').value = period.note;
+    periodStatus = period.status;
+    setPressed('period-status', period.status);
+    setPeriodSports([...period.sports]);
+    $('period-error').hidden = true;
+    $('period-save').textContent = 'Zapisz okres';
+    $('period-cancel').hidden = false;
+    $('period-form').scrollIntoView({ block: 'nearest' });
+  }
+
+  function readPeriodForm(): AvailabilityPeriod | null {
+    const from = input('period-from').value;
+    const to = input('period-to').value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) {
+      $('period-error').hidden = false;
+      $('period-error').textContent = 'Podaj poprawny zakres dat: od–do.';
+      return null;
+    }
+    return {
+      id: input('period-id').value.trim() || newPeriodId(),
+      from,
+      to,
+      status: periodStatus,
+      sports: [...periodSports],
+      hours_per_day: optionalNumber(input('period-hours').value, 0, 24),
+      note: input('period-note').value.trim(),
+    };
+  }
+
+  async function persistPeriod(period: AvailabilityPeriod) {
+    periods = [...periods.filter((item) => item.id !== period.id), period].sort((a, b) =>
+      a.from === b.from ? a.id.localeCompare(b.id) : a.from.localeCompare(b.from),
+    );
+    if (token) writePeriods(token, periods);
+    renderPeriods();
+    resetPeriodForm();
+    if (demo) return;
+    if (!navigator.onLine) {
+      if (token) enqueuePeriodSave(token, period);
+      renderPeriods();
+      return;
+    }
+    try {
+      const saved = await saveAvailabilityPeriod(apiUrl, { token, ...period });
+      periods = periods.map((item) => (item.id === period.id ? saved : item));
+      if (token) writePeriods(token, periods);
+      renderPeriods();
+    } catch {
+      if (token) enqueuePeriodSave(token, period);
+      renderPeriods();
+    }
+  }
+
+  async function removePeriod(id: string) {
+    periods = periods.filter((item) => item.id !== id);
+    if (token) writePeriods(token, periods);
+    renderPeriods();
+    if (demo) return;
+    if (!navigator.onLine) {
+      if (token) enqueuePeriodDelete(token, id);
+      renderPeriods();
+      return;
+    }
+    try {
+      await deleteAvailabilityPeriod(apiUrl, token, id);
+    } catch {
+      if (token) enqueuePeriodDelete(token, id);
+      renderPeriods();
+    }
+  }
+
+  async function flushQueues() {
+    if (demo || !token || !apiUrl || !navigator.onLine) return;
+    const pending = readPendingCheckin(token, week);
+    if (pending) {
+      try {
+        await saveCheckin(apiUrl, { token, week, ...mergeFields(pending) });
+        clearPendingCheckin(token, week);
+      } catch {
+        // Keep the pending check-in until the next online flush.
+      }
+    }
+    const queue = readPeriodQueue(token);
+    if (!queue.length) return;
+    const remaining: typeof queue = [];
+    for (const item of queue) {
+      try {
+        if (item.op === 'save') await saveAvailabilityPeriod(apiUrl, { token, ...item.period });
+        else await deleteAvailabilityPeriod(apiUrl, token, item.id);
+      } catch {
+        remaining.push(item);
+      }
+    }
+    writePeriodQueue(token, remaining);
+    renderPeriods();
   }
 
   function renderWeekChrome() {
@@ -519,6 +740,7 @@ export function initCheckin() {
             goals,
             history,
             partners,
+            availability_periods: periods,
           },
           true,
         );
@@ -562,6 +784,13 @@ export function initCheckin() {
   bindDraft(availabilityNote);
   bindDraft(healthNote);
   bindDraft(coachNote);
+  bindDraft(sleepHours);
+  bindDraft(restingHr);
+  bindDraft(bodyWeight);
+  bindDraft(stress);
+  bindDraft(mood);
+  bindDraft(hoursTotal);
+  HOUR_DAYS.forEach((key) => bindDraft(input(`hours_${key}`)));
 
   document.querySelectorAll<HTMLButtonElement>('[data-group="sleep"]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -583,6 +812,36 @@ export function initCheckin() {
 
   document.querySelectorAll<HTMLButtonElement>('[data-group="availability"]').forEach((btn) => {
     btn.addEventListener('click', () => applyMode(btn.dataset.value as AvailabilityMode));
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('[data-group="period-status"]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      periodStatus = btn.dataset.value as PeriodStatus;
+      setPressed('period-status', periodStatus);
+    });
+  });
+
+  document.querySelectorAll<HTMLButtonElement>('#period-sports [data-sport]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const sport = btn.dataset.sport as SportKey;
+      setPeriodSports(periodSports.includes(sport) ? periodSports.filter((item) => item !== sport) : [...periodSports, sport]);
+    });
+  });
+
+  $('period-save').addEventListener('click', () => {
+    const period = readPeriodForm();
+    if (!period) return;
+    void persistPeriod(period);
+  });
+  $('period-cancel').addEventListener('click', resetPeriodForm);
+  $('period-list').addEventListener('click', (event) => {
+    const edit = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-period-edit]');
+    const del = (event.target as HTMLElement).closest<HTMLButtonElement>('[data-period-delete]');
+    if (edit) {
+      const period = periods.find((item) => item.id === edit.dataset.periodEdit);
+      if (period) fillPeriodForm(period);
+    }
+    if (del?.dataset.periodDelete) void removePeriod(del.dataset.periodDelete);
   });
 
   $('week-prev').addEventListener('click', () => goToWeek(addDays(week, -7)));
@@ -707,6 +966,7 @@ export function initCheckin() {
       history = [];
       goals = null;
       partners = [];
+      periods = [];
       const url = new URL(location.href);
       url.searchParams.delete('t');
       historyReplace(url);
@@ -750,8 +1010,14 @@ export function initCheckin() {
     try {
       let updatedAt = new Date().toISOString();
       if (!demo) {
-        const saved = await saveCheckin(apiUrl, { token, week, ...payload });
-        updatedAt = saved.updatedAt || updatedAt;
+        try {
+          const saved = await saveCheckin(apiUrl, { token, week, ...payload });
+          updatedAt = saved.updatedAt || updatedAt;
+          if (token) clearPendingCheckin(token, week);
+        } catch (error) {
+          if (token) writePendingCheckin(token, week, payload);
+          throw error;
+        }
       }
       const previousEntry = history.find((item) => item.week === week);
       history = upsertHistory(history, {
@@ -834,7 +1100,10 @@ export function initCheckin() {
   function syncOfflinePill() {
     $('offline-pill').hidden = navigator.onLine;
   }
-  window.addEventListener('online', syncOfflinePill);
+  window.addEventListener('online', () => {
+    syncOfflinePill();
+    void flushQueues();
+  });
   window.addEventListener('offline', syncOfflinePill);
   syncOfflinePill();
 

@@ -33,7 +33,7 @@
 .checkin-badge{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:28px;padding:0 8px;background:var(--signal);color:var(--ink);font:800 14px var(--body)}
 .checkin-hint{margin:0;color:#5b625b;font-size:12px}
 .checkin-body input[type="range"]{width:100%;accent-color:#7d9500;height:28px}
-.checkin-body input[type="text"],.checkin-body textarea{width:100%;border:0;border-bottom:1px solid var(--ink);border-radius:0;background:transparent;padding:12px 0;font:16px var(--body);color:var(--ink)}
+.checkin-body input[type="text"],.checkin-body input[type="number"],.checkin-body input[type="date"],.checkin-body textarea{width:100%;border:0;border-bottom:1px solid var(--ink);border-radius:0;background:transparent;padding:12px 0;font:16px var(--body);color:var(--ink)}
 .checkin-body textarea{min-height:84px;resize:vertical}
 .checkin-note{margin-top:10px}
 .days-toggle{display:flex;width:100%;margin-top:10px;justify-content:center;text-align:center;white-space:nowrap;letter-spacing:.03em;font-size:11px;padding:0 10px}
@@ -137,4 +137,23 @@
 .coach-feedback p{margin:6px 0 0}
 .hub-logout{margin:18px 0 0;text-align:center}
 .logout-btn{appearance:none;border:0;background:transparent;color:#626961;font:600 12px var(--body);text-decoration:underline;text-underline-offset:3px;cursor:pointer;min-height:44px}
+.metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin-top:10px}
+.metric-field{display:grid;gap:4px}
+.metric-field span{font:700 12px var(--body)}
+.hours-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:8px}
+.hours-cell{display:grid;gap:4px;text-align:center}
+.hours-cell span{font:700 10px var(--body);letter-spacing:.04em;text-transform:uppercase;color:#5b625b}
+.hours-cell input{padding:8px 0;text-align:center;font-size:14px}
+.period-list{display:grid;gap:8px;margin:8px 0}
+.period-card{padding:12px;border:1px solid var(--line);background:#f7f6f0}
+.period-card[data-status="unavailable"]{background:#eceae2}
+.period-card strong{display:block;font:700 14px/1.3 var(--body)}
+.period-card p{margin:4px 0 0;color:#3d443d;font-size:13px;line-height:1.4}
+.period-card__actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.period-card__actions button{min-height:40px}
+.period-form{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.period-dates{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}
+.period-actions{display:grid;gap:8px;margin-top:12px}
+.period-queue-note{margin:8px 0 0;padding:8px 10px;background:#eceae2;font:600 12px/1.4 var(--body);color:#3d443d}
+@media(max-width:360px){.hours-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(min-width:420px){.checkin-seg--3{grid-template-columns:1fr 1fr 1fr}.checkin-seg--3 button{padding:8px 8px;font-size:11px}}

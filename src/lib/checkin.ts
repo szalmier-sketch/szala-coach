@@ -42,6 +42,25 @@ export type TrendSeries = 'feeling' | 'legs' | 'sleep';
 
 export type Availability = Record<DayKey, DayStatus>;
 
+export const SPORT_KEYS = ['swim', 'bike', 'run', 'strength'] as const;
+export type SportKey = (typeof SPORT_KEYS)[number];
+export const PERIOD_STATUSES = ['unavailable', 'limited'] as const;
+export type PeriodStatus = (typeof PERIOD_STATUSES)[number];
+
+export type WeekHours = Record<DayKey, number | null>;
+
+export interface AvailabilityPeriod {
+  id: string;
+  from: string;
+  to: string;
+  status: PeriodStatus;
+  sports: SportKey[];
+  hours_per_day: number | null;
+  note: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
 export interface CheckinFields {
   feeling: number;
   legs: number;
@@ -54,6 +73,13 @@ export interface CheckinFields {
   health_status: HealthStatus;
   health_note: string;
   coach_note: string;
+  resting_hr: number | null;
+  body_weight: number | null;
+  sleep_hours: number | null;
+  stress: number | null;
+  mood: number | null;
+  hours: WeekHours;
+  hours_total: number | null;
 }
 
 export interface CheckinAthlete {
@@ -109,6 +135,7 @@ export interface CheckinGetOk {
   goals: CheckinGoals | null;
   history: HistoryEntry[];
   partners: PartnerOffer[];
+  availability_periods: AvailabilityPeriod[];
 }
 
 export interface CheckinGetErr {
@@ -140,6 +167,18 @@ export const DAY_STATUS_LABELS: Record<DayStatus, string> = {
   limited: 'Mało czasu',
   off: 'Wolne',
   trip: 'Wyjazd',
+};
+
+export const SPORT_LABELS: Record<SportKey, string> = {
+  swim: 'Pływanie',
+  bike: 'Rower',
+  run: 'Bieg',
+  strength: 'Siła',
+};
+
+export const PERIOD_STATUS_LABELS: Record<PeriodStatus, string> = {
+  unavailable: 'Niedostępny',
+  limited: 'Ograniczona dostępność',
 };
 
 export const FEELING_LABELS = [
@@ -196,6 +235,10 @@ export function defaultAvailability(status: DayStatus = 'flex'): Availability {
   };
 }
 
+export function defaultHours(): WeekHours {
+  return { mon: null, tue: null, wed: null, thu: null, fri: null, sat: null, sun: null };
+}
+
 export function defaultFields(): CheckinFields {
   return {
     feeling: 7,
@@ -209,7 +252,98 @@ export function defaultFields(): CheckinFields {
     health_status: 'ok',
     health_note: '',
     coach_note: '',
+    resting_hr: null,
+    body_weight: null,
+    sleep_hours: null,
+    stress: null,
+    mood: null,
+    hours: defaultHours(),
+    hours_total: null,
   };
+}
+
+export function isSportKey(value: unknown): value is SportKey {
+  return SPORT_KEYS.includes(value as SportKey);
+}
+
+export function isPeriodStatus(value: unknown): value is PeriodStatus {
+  return value === 'unavailable' || value === 'limited';
+}
+
+export function normalizeSports(value: unknown): SportKey[] {
+  const raw = Array.isArray(value)
+    ? value
+    : String(value ?? '')
+        .split(/[,\s]+/)
+        .filter(Boolean);
+  const seen = new Set<SportKey>();
+  const out: SportKey[] = [];
+  for (const item of raw) {
+    const key = String(item).trim().toLowerCase();
+    if (!isSportKey(key) || seen.has(key)) continue;
+    seen.add(key);
+    out.push(key);
+  }
+  return out;
+}
+
+export function optionalNumber(value: unknown, min: number, max: number): number | null {
+  if (value === undefined || value === null || value === '') return null;
+  const n = typeof value === 'number' ? value : Number(String(value).replace(',', '.'));
+  if (!Number.isFinite(n) || n < min || n > max) return null;
+  return Math.round(n * 10) / 10;
+}
+
+export function normalizeHours(input: unknown): WeekHours {
+  const base = defaultHours();
+  if (!input || typeof input !== 'object') return base;
+  const record = input as Record<string, unknown>;
+  for (const key of DAY_KEYS) {
+    base[key] = optionalNumber(record[key], 0, 24);
+  }
+  return base;
+}
+
+export function newPeriodId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+  return `p-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+export function normalizePeriod(value: unknown): AvailabilityPeriod | null {
+  const record = asRecord(value);
+  if (!record) return null;
+  const id = typeof record.id === 'string' ? record.id.trim() : '';
+  const from = typeof record.from === 'string' ? record.from.trim() : '';
+  const to = typeof record.to === 'string' ? record.to.trim() : '';
+  if (!id || !/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || from > to) return null;
+  const status = isPeriodStatus(record.status) ? record.status : null;
+  if (!status) return null;
+  return {
+    id,
+    from,
+    to,
+    status,
+    sports: normalizeSports(record.sports),
+    hours_per_day: optionalNumber(record.hours_per_day, 0, 24),
+    note: typeof record.note === 'string' ? record.note.trim() : '',
+    created_at: typeof record.created_at === 'string' ? record.created_at : '',
+    updated_at: typeof record.updated_at === 'string' ? record.updated_at : '',
+  };
+}
+
+export function normalizePeriods(value: unknown): AvailabilityPeriod[] {
+  if (!Array.isArray(value)) return [];
+  return value.map(normalizePeriod).filter((item): item is AvailabilityPeriod => Boolean(item));
+}
+
+export function formatPeriodRange(from: string, to: string): string {
+  if (from === to) return formatDatePl(from);
+  return `${formatDatePl(from)} – ${formatDatePl(to)}`;
+}
+
+export function sportsSummary(sports: SportKey[]): string {
+  if (!sports.length) return 'żadna dyscyplina';
+  return sports.map((key) => SPORT_LABELS[key].toLowerCase()).join(', ');
 }
 
 export function clampScore(value: unknown, fallback = 7): number {
@@ -282,6 +416,13 @@ export function mergeFields(partial: Partial<CheckinFields> | null | undefined):
     health_status: isHealthStatus(partial.health_status) ? partial.health_status : base.health_status,
     health_note: typeof partial.health_note === 'string' ? partial.health_note : '',
     coach_note: typeof partial.coach_note === 'string' ? partial.coach_note : '',
+    resting_hr: optionalNumber(partial.resting_hr, 30, 220),
+    body_weight: optionalNumber(partial.body_weight, 30, 250),
+    sleep_hours: optionalNumber(partial.sleep_hours, 0, 16),
+    stress: optionalNumber(partial.stress, 1, 10),
+    mood: optionalNumber(partial.mood, 1, 10),
+    hours: normalizeHours(partial.hours),
+    hours_total: optionalNumber(partial.hours_total, 0, 80),
   };
 }
 
@@ -544,6 +685,7 @@ export function normalizeGetOk(raw: unknown, fallbackWeek: string): CheckinGetOk
     goals: normalizeGoals(record.goals),
     history: normalizeHistory(record.history),
     partners: normalizePartners(record.partners),
+    availability_periods: normalizePeriods(record.availability_periods),
   };
 }
 
@@ -612,6 +754,45 @@ export async function saveCheckin(
   const data = (await response.json()) as CheckinPostOk | CheckinGetErr;
   if (!data || data.ok !== true) throw new Error('save_failed');
   return data;
+}
+
+export async function saveAvailabilityPeriod(
+  apiUrl: string,
+  body: { token: string } & AvailabilityPeriod,
+): Promise<AvailabilityPeriod> {
+  const response = await fetchWithTimeout(apiUrl, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({
+      action: 'save_availability',
+      token: body.token,
+      id: body.id,
+      from: body.from,
+      to: body.to,
+      status: body.status,
+      sports: body.sports,
+      hours_per_day: body.hours_per_day,
+      note: body.note,
+    }),
+  });
+  if (!response.ok) throw new Error('network');
+  const data = (await response.json()) as { ok?: boolean; period?: unknown };
+  const period = normalizePeriod(data?.period);
+  if (!data || data.ok !== true || !period) throw new Error('save_failed');
+  return period;
+}
+
+export async function deleteAvailabilityPeriod(apiUrl: string, token: string, id: string): Promise<void> {
+  const response = await fetchWithTimeout(apiUrl, {
+    method: 'POST',
+    redirect: 'follow',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: 'delete_availability', token, id }),
+  });
+  if (!response.ok) throw new Error('network');
+  const data = (await response.json()) as { ok?: boolean };
+  if (!data || data.ok !== true) throw new Error('delete_failed');
 }
 
 function demoHistory(currentMonday: string): HistoryEntry[] {
@@ -726,6 +907,13 @@ function historyToFields(entry: HistoryEntry, currentMonday: string): Partial<Ch
     health_status: entry.health_status,
     health_note: entry.health_note,
     coach_note: entry.coach_note,
+    resting_hr: 49,
+    body_weight: 71.8,
+    sleep_hours: 7.2,
+    stress: 4,
+    mood: 7,
+    hours: { mon: 1.5, tue: 2, wed: 1, thu: 2, fri: 1.5, sat: 3, sun: 2 },
+    hours_total: 13,
   };
 }
 
@@ -745,10 +933,33 @@ export function demoFieldsForWeek(week: string, currentMonday = currentWeekMonda
       health_status: 'ok',
       health_note: '',
       coach_note: 'Bieżący tydzień: spokojny weekend i basen.',
+      resting_hr: 48,
+      body_weight: 72.4,
+      sleep_hours: 7.5,
+      stress: 3,
+      mood: 8,
+      hours: { mon: 1.5, tue: 2, wed: 1, thu: 2, fri: 1, sat: 3, sun: 2.5 },
+      hours_total: 13,
     };
   }
   const entry = demoHistory(currentMonday).find((item) => item.week === week);
   return entry ? historyToFields(entry, currentMonday) : null;
+}
+
+export function demoAvailabilityPeriods(): AvailabilityPeriod[] {
+  return [
+    {
+      id: 'demo-ski-jan',
+      from: '2027-01-07',
+      to: '2027-01-10',
+      status: 'limited',
+      sports: ['swim'],
+      hours_per_day: 1.5,
+      note: 'narty',
+      created_at: '2026-12-20T10:00:00.000Z',
+      updated_at: '2026-12-20T10:00:00.000Z',
+    },
+  ];
 }
 
 /** Local preview payload. Uses a generic placeholder name only — never a real athlete. */
@@ -777,6 +988,7 @@ export function demoCheckin(week: string, existing: Partial<CheckinFields> | nul
       updatedAt: `${today}T08:00:00.000Z`,
     },
     history: demoHistory(currentWeekMonday()),
+    availability_periods: demoAvailabilityPeriods(),
     partners: [
       {
         brand: 'Przykładowy partner — Żywienie',

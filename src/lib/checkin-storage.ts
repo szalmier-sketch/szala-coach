@@ -1,9 +1,15 @@
 import {
   INSTALL_TIP_KEY,
   TOKEN_KEY,
+  normalizePeriods,
+  type AvailabilityPeriod,
   type CheckinFields,
   type CheckinGetOk,
 } from './checkin';
+
+export type AvailabilityQueueItem =
+  | { op: 'save'; period: AvailabilityPeriod }
+  | { op: 'delete'; id: string };
 
 function readJson<T>(key: string): T | null {
   try {
@@ -74,7 +80,10 @@ export function clearSessionStorage() {
     if (
       key === TOKEN_KEY ||
       key.startsWith('szala_checkin_draft_') ||
-      key.startsWith('szala_checkin_cache_')
+      key.startsWith('szala_checkin_cache_') ||
+      key.startsWith('szala_checkin_periods_') ||
+      key.startsWith('szala_checkin_period_queue_') ||
+      key.startsWith('szala_checkin_pending_')
     ) {
       localStorage.removeItem(key);
     }
@@ -110,6 +119,60 @@ export function readCache(token: string, week: string): CheckinGetOk | null {
 
 export function writeCache(token: string, week: string, payload: CheckinGetOk) {
   writeJson(cacheKey(token, week), payload);
+}
+
+export function periodsKey(token: string) {
+  return `szala_checkin_periods_${token}`;
+}
+
+export function periodQueueKey(token: string) {
+  return `szala_checkin_period_queue_${token}`;
+}
+
+export function pendingCheckinKey(token: string, week: string) {
+  return `szala_checkin_pending_${token}_${week}`;
+}
+
+export function readPeriods(token: string): AvailabilityPeriod[] {
+  return normalizePeriods(readJson(periodsKey(token)));
+}
+
+export function writePeriods(token: string, periods: AvailabilityPeriod[]) {
+  writeJson(periodsKey(token), periods);
+}
+
+export function readPeriodQueue(token: string): AvailabilityQueueItem[] {
+  const raw = readJson<AvailabilityQueueItem[]>(periodQueueKey(token));
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((item) => item && (item.op === 'save' || item.op === 'delete'));
+}
+
+export function writePeriodQueue(token: string, queue: AvailabilityQueueItem[]) {
+  writeJson(periodQueueKey(token), queue);
+}
+
+export function enqueuePeriodSave(token: string, period: AvailabilityPeriod) {
+  const queue = readPeriodQueue(token).filter((item) => !(item.op === 'save' && item.period.id === period.id) && !(item.op === 'delete' && item.id === period.id));
+  queue.push({ op: 'save', period });
+  writePeriodQueue(token, queue);
+}
+
+export function enqueuePeriodDelete(token: string, id: string) {
+  const queue = readPeriodQueue(token).filter((item) => !(item.op === 'save' && item.period.id === id) && !(item.op === 'delete' && item.id === id));
+  queue.push({ op: 'delete', id });
+  writePeriodQueue(token, queue);
+}
+
+export function readPendingCheckin(token: string, week: string): CheckinFields | null {
+  return readJson<CheckinFields>(pendingCheckinKey(token, week));
+}
+
+export function writePendingCheckin(token: string, week: string, fields: CheckinFields) {
+  writeJson(pendingCheckinKey(token, week), fields);
+}
+
+export function clearPendingCheckin(token: string, week: string) {
+  localStorage.removeItem(pendingCheckinKey(token, week));
 }
 
 export function installTipDismissed(): boolean {

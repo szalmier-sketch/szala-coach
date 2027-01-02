@@ -2,7 +2,7 @@
 import '../../styles/global.css';
 import '../../styles/checkin.css';
 import { checkinApiUrl } from '../../config/checkin';
-import { DAY_KEYS, DAY_LABELS } from '../../lib/checkin';
+import { DAY_KEYS, DAY_LABELS, SPORT_KEYS, SPORT_LABELS } from '../../lib/checkin';
 ---
 <!doctype html>
 <html lang="pl">
@@ -187,6 +187,13 @@ import { DAY_KEYS, DAY_LABELS } from '../../lib/checkin';
                 <label class="checkin-label" for="sleep_note">Ile realnie spałeś / co się nie zgadza?</label>
                 <input id="sleep_note" name="sleep_note" type="text" maxlength="160" autocomplete="off" />
               </div>
+              <div class="metric-grid" style="margin-top:14px">
+                <label class="metric-field">
+                  <span>Godziny snu</span>
+                  <input id="sleep_hours" name="sleep_hours" type="number" inputmode="decimal" min="0" max="16" step="0.5" placeholder="np. 7.5" />
+                </label>
+              </div>
+              <p class="checkin-hint">Opcjonalnie. Jakość snu zostaje w skali 1–10 jak dotychczas.</p>
             </section>
 
             <section class="checkin-section">
@@ -213,15 +220,97 @@ import { DAY_KEYS, DAY_LABELS } from '../../lib/checkin';
               </div>
             </section>
 
+            <section class="checkin-section" id="availability-section">
+              <h2>Dostępność</h2>
+              <p class="checkin-hint">Godziny na nadchodzący tydzień i dłuższe okresy (wyjazd, narty, tylko basen). Trener zsynchronizuje to z TrainingPeaks.</p>
+              <p class="checkin-label" style="margin-top:12px">Godziny dostępne w tym tygodniu</p>
+              <div class="hours-grid" id="hours-grid">
+                {DAY_KEYS.map((key) => (
+                  <label class="hours-cell">
+                    <span>{DAY_LABELS[key]}</span>
+                    <input id={`hours_${key}`} name={`hours_${key}`} type="number" inputmode="decimal" min="0" max="24" step="0.5" placeholder="—" />
+                  </label>
+                ))}
+              </div>
+              <label class="metric-field" style="margin-top:10px">
+                <span>Albo łącznie godzin w tygodniu</span>
+                <input id="hours_total" name="hours_total" type="number" inputmode="decimal" min="0" max="80" step="0.5" placeholder="np. 12" />
+              </label>
+
+              <p class="checkin-label" style="margin-top:16px">Okresy dostępności</p>
+              <p class="checkin-hint" id="periods-empty">Brak zapisanych okresów. Dodaj wyjazd albo dni z ograniczonym sportem.</p>
+              <div class="period-list" id="period-list"></div>
+              <p class="period-queue-note" id="period-queue-note" hidden>Okres zapisany na telefonie — wyśle się, gdy wróci zasięg.</p>
+
+              <div class="period-form" id="period-form">
+                <input type="hidden" id="period-id" />
+                <div class="period-dates">
+                  <label class="metric-field">
+                    <span>Od</span>
+                    <input id="period-from" type="date" />
+                  </label>
+                  <label class="metric-field">
+                    <span>Do</span>
+                    <input id="period-to" type="date" />
+                  </label>
+                </div>
+                <div class="checkin-seg checkin-seg--2" role="group" aria-label="Status okresu">
+                  <button type="button" data-group="period-status" data-value="unavailable" aria-pressed="false">Niedostępny</button>
+                  <button class="is-active" type="button" data-group="period-status" data-value="limited" aria-pressed="true">Ograniczona dostępność</button>
+                </div>
+                <p class="checkin-label" style="margin-top:12px">Dozwolone dyscypliny</p>
+                <p class="checkin-hint">Nic nie zaznaczone = w tych dniach bez treningu.</p>
+                <div class="checkin-pills" id="period-sports" role="group" aria-label="Dozwolone dyscypliny">
+                  {SPORT_KEYS.map((key) => (
+                    <button class="checkin-pill" type="button" data-sport={key} aria-pressed="false">{SPORT_LABELS[key]}</button>
+                  ))}
+                </div>
+                <div class="metric-grid" style="margin-top:12px">
+                  <label class="metric-field">
+                    <span>Godziny dziennie (opcjonalnie)</span>
+                    <input id="period-hours" type="number" inputmode="decimal" min="0" max="24" step="0.5" placeholder="np. 1.5" />
+                  </label>
+                  <label class="metric-field">
+                    <span>Notatka</span>
+                    <input id="period-note" type="text" maxlength="160" placeholder="np. narty" autocomplete="off" />
+                  </label>
+                </div>
+                <p class="checkin-error" id="period-error" hidden></p>
+                <div class="period-actions">
+                  <button class="button" type="button" id="period-save">Dodaj okres</button>
+                  <button class="button button--outline" type="button" id="period-cancel" hidden>Anuluj edycję</button>
+                </div>
+              </div>
+            </section>
+
             <section class="checkin-section">
               <h2>Zdrowie i ból</h2>
               <div class="checkin-seg checkin-seg--2" role="group" aria-label="Zdrowie i ból">
                 <button class="is-active" type="button" data-group="health" data-value="ok" aria-pressed="true">Wszystko OK</button>
-                <button type="button" data-group="health" data-value="issue" aria-pressed="false">Coś boli lub choroba</button>
+                <button type="button" data-group="health" data-value="issue" aria-pressed="false">Coś boli, kontuzja lub choroba</button>
               </div>
               <div class="checkin-note" id="health-note-wrap" hidden>
                 <label class="checkin-label" for="health_note">Co się dzieje?</label>
                 <input id="health_note" name="health_note" type="text" maxlength="160" autocomplete="off" />
+              </div>
+              <p class="checkin-hint" style="margin-top:12px">Pomiary poranne — wszystkie opcjonalne. Świeżość nóg powyżej zostaje skalą zmęczenia.</p>
+              <div class="metric-grid">
+                <label class="metric-field">
+                  <span>Tętno spoczynkowe</span>
+                  <input id="resting_hr" name="resting_hr" type="number" inputmode="numeric" min="30" max="220" step="1" placeholder="uderz./min" />
+                </label>
+                <label class="metric-field">
+                  <span>Masa ciała (kg)</span>
+                  <input id="body_weight" name="body_weight" type="number" inputmode="decimal" min="30" max="250" step="0.1" placeholder="np. 72.4" />
+                </label>
+                <label class="metric-field">
+                  <span>Stres 1–10</span>
+                  <input id="stress" name="stress" type="number" inputmode="numeric" min="1" max="10" step="1" placeholder="—" />
+                </label>
+                <label class="metric-field">
+                  <span>Nastrój 1–10</span>
+                  <input id="mood" name="mood" type="number" inputmode="numeric" min="1" max="10" step="1" placeholder="—" />
+                </label>
               </div>
             </section>
 
